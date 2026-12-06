@@ -1,6 +1,6 @@
 // Service worker: simpan semua aset ke penyimpanan HP saat pertama dibuka, lalu dibaca dari HP.
 // Kalau mengganti file aset (gambar/sprite), naikkan VER (v1 -> v2) supaya HP mengunduh ulang.
-const VER='v3',CACHE='kebun-'+VER;
+const VER='v1',CACHE='kebun-'+VER;
 const FILES=['./','index.html','aset_ui.js','aset_karakter.js','texture/tanah_coklat.png','texture/tanah_hijau.png','bangunan/rumah_kebun.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('kebun-')&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()))});
