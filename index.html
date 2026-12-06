@@ -137,9 +137,9 @@ function newGame(){
  return {coins:100,gems:0,xp:0,lvl:1,t,crops:{},cam:{x:0,y:0,z:1},tool:'plow'};
 }
 function xpNeed(l){return 20+l*l*15}
-function save(){try{localStorage.setItem('kebun_save',JSON.stringify({coins:S.coins,gems:S.gems||0,b:S.b||{},ntr:S.ntr,ch:{x:CH.x,y:CH.y},xp:S.xp,lvl:S.lvl,t:Array.from(S.t),crops:S.crops,cam:S.cam,tool:S.tool}))}catch(e){}}
+function save(){try{localStorage.setItem('kebun_save',JSON.stringify({coins:S.coins,gems:S.gems||0,b:S.b||{},built:S.built||{},ntr:S.ntr,ch:{x:CH.x,y:CH.y},xp:S.xp,lvl:S.lvl,t:Array.from(S.t),crops:S.crops,cam:S.cam,tool:S.tool}))}catch(e){}}
 function load(){try{const j=JSON.parse(localStorage.getItem('kebun_save'));if(j&&j.t&&j.t.length===N*N){j.t=Uint8Array.from(j.t);return j}}catch(e){}return null}
-S=load()||newGame();S.b=S.b||{};
+S=load()||newGame();S.b=S.b||{};S.built=S.built||{};
 if(!S.ntr){for(let i=0;i<S.t.length;i++)if(S.t[i]===3)S.t[i]=0;S.ntr=1} // hapus pohon bawaan (sekali saja)
 S.ch=S.ch||{x:N/2,y:N/2};const CH={x:S.ch.x,y:S.ch.y,tx:null,ty:null,face:'front',moving:false};
 function mkImg(s){const i=new Image();i.src=s;return i}
@@ -150,8 +150,10 @@ if(S.cam.x===0&&S.cam.y===0){S.cam.x=innerWidth/2;S.cam.y=innerHeight/2-(N/2)*TH
 const glc=document.getElementById('gl');
 const gl=glc.getContext('webgl',{premultipliedAlpha:false,antialias:false});
 const sc=document.createElement('canvas');const g=sc.getContext('2d');
+sc.style.cssText='position:fixed;inset:0;width:100%;height:100%;display:none;pointer-events:none';document.body.insertBefore(sc,glc);
+let plain=false;function setPlain(b){plain=b;sc.style.display=b?'block':'none';glc.style.opacity=b?0:1} // shader Normal = tampil langsung, tanpa proses WebGL (jauh lebih ringan)
 let W=0,H=0,DPR=1;
-function resize(){DPR=Math.min(devicePixelRatio||1,2);W=Math.floor(innerWidth*DPR);H=Math.floor(innerHeight*DPR);
+function resize(){DPR=Math.min(devicePixelRatio||1,1.5);W=Math.floor(innerWidth*DPR);H=Math.floor(innerHeight*DPR);
  glc.width=sc.width=W;glc.height=sc.height=H;gl.viewport(0,0,W,H)}
 addEventListener('resize',resize);resize();
 // ---------- shaders ----------
@@ -203,7 +205,7 @@ const selEl=document.getElementById('presets'),codeEl=document.getElementById('c
 function allShaders(){return Object.assign({},PRESETS,custom)}
 function fillSelect(cur){selEl.innerHTML='';for(const k in allShaders()){const o=document.createElement('option');o.value=k;o.textContent=(custom[k]?'★ ':'')+k;selEl.appendChild(o)}if(cur)selEl.value=cur}
 function loadPreset(name){const f=allShaders()[name];codeEl.value=fullSrc(f);tryInstall(f,name)}
-function tryInstall(f,name){try{installShader(f);errEl.textContent='✔ Shader terpasang';localStorage.setItem('kebun_shader_cur',name||'');}catch(e){errEl.textContent=String(e.message||e)}}
+function tryInstall(f,name){try{installShader(f);setPlain(fullSrc(f)===fullSrc(PRESETS['Normal']));errEl.textContent='✔ Shader terpasang';localStorage.setItem('kebun_shader_cur',name||'');}catch(e){errEl.textContent=String(e.message||e)}}
 function installFromText(){tryInstall(codeEl.value,selEl.value)}
 function installFromFile(file){if(!file)return;const r=new FileReader();r.onload=()=>{codeEl.value=r.result;tryInstall(r.result);
  const n=(file.name||'shader').replace(/\.\w+$/,'');custom[n]=r.result;localStorage.setItem('kebun_shaders',JSON.stringify(custom));fillSelect(n)};r.readAsText(file)}
@@ -218,16 +220,19 @@ fillSelect();
 // Bangunan: tambah di sini -> otomatis muncul di menu Palu. {id:{name,icon,cost,color,draw?}}
 // draw(g,cx,cy,z) opsional untuk gambar sendiri (cx,cy = tengah tile, z = zoom). Dipasang di tile rumput.
 const BUILDINGS={
- hut:{name:'Gubuk',icon:'🏠',cost:50,color:'#c0392b'}
+ hut:{name:'Gubuk',icon:'🏠',cost:50,color:'#c0392b'},
+ // Rumah gambar (PNG di folder bangunan/): fp=ukuran petak (fp x fp), ax/ay=titik tengah lantai di gambar, once=hanya bisa dibangun 1x seumur game
+ rumah:{name:'Rumah Kebun',icon:'🏡',cost:0,once:true,src:'bangunan/rumah_kebun.png',fp:4,ax:.5,ay:.77}
 };
-for(const id in BUILDINGS){const b=BUILDINGS[id];TOOLS.push({id,label:b.icon+' '+b.name,sub:b.cost+'🪙'})}
+for(const id in BUILDINGS){const b=BUILDINGS[id];if(b.src)b.im=mkImg(b.src)}
+for(const id in BUILDINGS){const b=BUILDINGS[id];TOOLS.push({id,label:b.icon+' '+b.name,sub:b.once?'Gratis · 1x':b.cost+'🪙'})}
 const ICONS={pan:ASET_UI.ic_pan,plow:ASET_UI.ic_plow,harvest:ASET_UI.ic_harvest,chop:ASET_UI.ic_chop,hammer:ASET_UI.ic_hammer};
-ICONS.build=ICONS.hammer;
+ICONS.build=ICONS.hammer;for(const id in BUILDINGS)if(BUILDINGS[id].src)ICONS[id]=BUILDINGS[id].src;
 const CATALOG=[
  {name:'Alat',items:['pan','plow','harvest','chop','build']},
  {name:'Tanaman',items:['wheat','corn','berry']},
  {name:'Buah',items:[]},
- {name:'Bangunan',icon:ICONS.hammer,hidden:true,items:Object.keys(BUILDINGS)},
+ {name:'Bangunan',icon:ICONS.hammer,items:Object.keys(BUILDINGS)},
  {name:'Pohon',items:[]},
  {name:'Hiasan',items:[]}
 ];
@@ -259,6 +264,12 @@ function act(x,y){
  else if(tool==='harvest'){const c=S.crops[i];if(c){const d=CROPS[c.k];if(now()-c.at>=d.time){S.coins+=d.sell;delete S.crops[i];addXp(d.xp);pops.push({x,y,t:performance.now(),txt:'+'+d.sell})}}
   else if(t===1){S.t[i]=0}}
  else if(tool==='chop'){if(t===3){S.t[i]=0;S.coins+=3;pops.push({x,y,t:performance.now(),txt:'+3'})}}
+ else if(BUILDINGS[tool]&&BUILDINGS[tool].fp){const b=BUILDINGS[tool],o0=-Math.floor((b.fp-1)/2),cells=[];let ok=true;
+  if(b.once&&S.built[tool]){flash('Sudah dibangun (hanya 1x)');hud();return}
+  for(let a=o0;a<o0+b.fp;a++)for(let c=o0;c<o0+b.fp;c++){const xx=x+a,yy=y+c;if(xx<0||yy<0||xx>=N||yy>=N){ok=false;continue}const j=yy*N+xx;if(S.t[j]!==0||S.b[j]||S.crops[j])ok=false;if(Math.round(CH.x)===xx&&Math.round(CH.y)===yy){flash('Karakter menghalangi, geser dulu');hud();return}cells.push(j)}
+  if(!ok)flash('Butuh lahan rumput kosong '+b.fp+'x'+b.fp);
+  else if(S.coins<b.cost)flash('Koin kurang');
+  else{S.coins-=b.cost;cells.forEach(j=>S.b[j]='_');S.b[i]=tool;S.built[tool]=1;S.tool='pan';flash('Rumah berdiri! 🏡')}}
  else if(BUILDINGS[tool]){const b=BUILDINGS[tool];if(t===0&&!S.b[i]){if(S.coins>=b.cost){S.coins-=b.cost;S.b[i]=tool;pops.push({x,y,t:performance.now(),txt:'-'+b.cost})}else flash('Koin kurang')}else flash('Tidak bisa dibangun di sini')}
  hud();
 }
@@ -281,7 +292,7 @@ glc.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId),sx=e.cl
  p.x=sx;p.y=sy});
 function up(e){if(tap&&tap.ok&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<8)walkTo(toTile(e.clientX*DPR,e.clientY*DPR));tap=null;pointers.delete(e.pointerId);if(pointers.size<2&&mode==='pinch')mode=null;if(pointers.size===0)mode=null}
 glc.addEventListener('pointerup',up);glc.addEventListener('pointercancel',up);
-function setZoom(z,sx,sy){z=Math.max(.25,Math.min(3,z));const k=z/cam.z;cam.x=sx-(sx-cam.x)*k;cam.y=sy-(sy-cam.y)*k;cam.z=z}
+function setZoom(z,sx,sy){z=Math.max(.4,Math.min(3,z));const k=z/cam.z;cam.x=sx-(sx-cam.x)*k;cam.y=sy-(sy-cam.y)*k;cam.z=z}
 glc.addEventListener('wheel',e=>{e.preventDefault();setZoom(cam.z*(e.deltaY<0?1.1:1/1.1),e.clientX*DPR,e.clientY*DPR)},{passive:false});
 const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
 // ---------- rendering ----------
@@ -292,7 +303,25 @@ function updTex(z){try{if(!patG&&texOK(TEX_G))patG=g.createPattern(TEX_G,'repeat
  if(patG)patG.setTransform(new DOMMatrix([.75*z,0,0,.75*z,cam.x,cam.y]));if(patS)patS.setTransform(new DOMMatrix([.5*z,0,0,.5*z,cam.x,cam.y]))}catch(e){patG=patS=null}}
 function diamond(cx,cy,w,h,fill){g.beginPath();g.moveTo(cx,cy-h);g.lineTo(cx+w,cy);g.lineTo(cx,cy+h);g.lineTo(cx-w,cy);g.closePath();g.fillStyle=fill;g.fill()}
 function grassCol(x,y){const n=hash(x,y),m=vnoise(x/5,y/5);return `hsl(${84+m*14},${66+n*8}%,${53+m*9+n*3+((x+y)&1)*1.5}%)`}
-function softShadow(x,y,rx,ry,a){g.save();g.translate(x,y);g.scale(1,ry/rx);const gr=g.createRadialGradient(0,0,rx*.15,0,0,rx);gr.addColorStop(0,`rgba(25,60,15,${a})`);gr.addColorStop(.6,`rgba(25,60,15,${a*.55})`);gr.addColorStop(1,'rgba(25,60,15,0)');g.fillStyle=gr;g.beginPath();g.arc(0,0,rx,0,7);g.fill();g.restore()}
+function mkC(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+let shC=null;
+function softShadow(x,y,rx,ry,a){if(!shC){shC=mkC(128,128);const c=shC.getContext('2d'),gr=c.createRadialGradient(64,64,10,64,64,64);gr.addColorStop(0,'rgba(25,60,15,1)');gr.addColorStop(.6,'rgba(25,60,15,.55)');gr.addColorStop(1,'rgba(25,60,15,0)');c.fillStyle=gr;c.fillRect(0,0,128,128)}
+ const o=g.globalAlpha;g.globalAlpha=o*a;g.drawImage(shC,x-rx,y-ry,rx*2,ry*2);g.globalAlpha=o}
+// ---------- petak rumput/tanah dibuat sekali jadi gambar kecil, lalu tinggal ditempel (cache) ----------
+const SB=2;let tilesG=null,tileS=null;
+function bakeTiles(){if(tilesG||!texOK(TEX_G)||!texOK(TEX_S))return;
+ const bw=TW/2*SB*1.015,bh=TH/2*SB*1.015,cw=Math.ceil(bw*2)+2,ch=Math.ceil(bh*2)+2;
+ const dia=(x,k)=>{x.beginPath();x.moveTo(cw/2,ch/2-bh*k);x.lineTo(cw/2+bw*k,ch/2);x.lineTo(cw/2,ch/2+bh*k);x.lineTo(cw/2-bw*k,ch/2);x.closePath()};
+ const base=(tex,sc)=>{const c=mkC(cw,ch),x=c.getContext('2d'),p=x.createPattern(tex,'repeat');p.setTransform(new DOMMatrix([sc,0,0,sc,Math.random()*400,Math.random()*400]));x.fillStyle=p;dia(x,1);x.fill();return [c,x,p]};
+ const arr=[];
+ for(let n=0;n<4;n++)for(let d=0;d<6;d++){const [c,x]=base(TEX_G,.75*SB),m=(n+.5)/4;
+  x.fillStyle='hsla('+(84+m*14)+',70%,'+(53+m*9)+'%,.3)';dia(x,1);x.fill();
+  if(d>=1&&d<=3){x.fillStyle=['#fff','#ffd43b','#ff8787'][d-1];x.beginPath();x.arc(cw/2+(Math.random()-.5)*bw,ch/2+(Math.random()-.5)*bh,1.6*SB,0,7);x.fill()}
+  else if(d>=4){x.strokeStyle='#3c8a22';x.lineWidth=1.5*SB;const bx=cw/2+(Math.random()-.5)*bw,by=ch/2+(Math.random()-.5)*bh,u=SB;x.beginPath();x.moveTo(bx-3*u,by);x.lineTo(bx-4*u,by-5*u);x.moveTo(bx,by);x.lineTo(bx,by-7*u);x.moveTo(bx+3*u,by);x.lineTo(bx+4*u,by-5*u);x.stroke()}
+  arr.push(c)}
+ {const [c,x,p]=base(TEX_S,.5*SB);x.fillStyle='rgba(35,16,5,.35)';dia(x,1);x.fill();x.fillStyle=p;dia(x,.9);x.fill();x.fillStyle='rgba(255,200,140,.08)';x.fill();tileS=c}
+ tilesG=arr}
+function putTile(c,cx,cy,z){const k=z/SB,w=c.width*k,h=c.height*k;g.drawImage(c,cx-w/2,cy-h/2,w,h)}
 function drawTree(cx,cy,z,x,y){const r=hash(x,y);const s=z*TREE_SCALE*(0.9+r*.35);
  softShadow(cx+7*s,cy+2*s,17*s,8*s,.38);
  g.fillStyle='#8a5a2b';g.strokeStyle='#4a2c12';g.lineWidth=1.2*s;g.beginPath();g.rect(cx-3*s,cy-14*s,6*s,16*s);g.fill();g.stroke();
@@ -344,29 +373,38 @@ function drawBuilding(cx,cy,z,b){z*=BUILD_SCALE;if(b.draw)return b.draw(g,cx,cy,
  const k=1.14,ax=cx,ay=cy-h-d-ro,T=[cx,cy-h-d*k],R=[cx+w*k,cy-h],B=[cx,cy-h+d*k],L=[cx-w*k,cy-h];
  P([L,B,[ax,ay]],'#7a7480');P([B,R,[ax,ay]],'#5c5764');
  g.fillStyle='rgba(255,255,255,.22)';g.beginPath();g.moveTo(L[0],L[1]);g.lineTo(ax,ay);g.lineTo(ax+(L[0]-ax)*.55,ay+(L[1]-ay)*.55+d*.1);g.closePath();g.fill()}
+function drawBig(h,z,hh){const b=h.b,im=b.im;if(!texOK(im))return;
+ const dw=b.fp*TW*z,dh=dw*im.naturalHeight/im.naturalWidth,gx=h.cx,gy=h.cy+(b.fp%2===0?hh:0);
+ softShadow(gx+dw*.04,gy+dh*.04,dw*.55,dh*.2,.28);
+ g.drawImage(im,gx-b.ax*dw,gy-b.ay*dh,dw,dh)}
 function render(tms){
  g.clearRect(0,0,W,H);g.fillStyle='#2b7a3a';g.fillRect(0,0,W,H);
- const z=cam.z,hw=TW/2*z,hh=TH/2*z;updTex(z);
+ const z=cam.z,hw=TW/2*z,hh=TH/2*z;if(!tilesG)bakeTiles();if(!tilesG)updTex(z);
  const cxT=Math.round(CH.x),cyT=Math.round(CH.y);
  const a=toTile(0,0),b=toTile(W,0),c=toTile(0,H),d=toTile(W,H);
  const minX=Math.max(0,Math.min(a.x,b.x,c.x,d.x)-2),maxX=Math.min(N-1,Math.max(a.x,b.x,c.x,d.x)+2);
  const minY=Math.max(0,Math.min(a.y,b.y,c.y,d.y)-2),maxY=Math.min(N-1,Math.max(a.y,b.y,c.y,d.y)+2);
+ const bigs=[];let hasBig=false,charLate=false;
  for(let x=minX;x<=maxX;x++)for(let y=minY;y<=maxY;y++){
   const cx=(x-y)*hw+cam.x,cy=(x+y)*hh+cam.y;
   if(cx<-hw*3||cx>W+hw*3||cy<-hh*8||cy>H+hh*4)continue;
   const i=y*N+x,t=S.t[i];
   if(t===2){const w=Math.sin(tms/700+x*.9+y*.6)*.5+.5;diamond(cx,cy,hw+.5,hh+.5,`hsl(${198+w*8},82%,${52+w*8}%)`);
    if(w>.85){g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=z;g.beginPath();g.moveTo(cx-6*z,cy);g.lineTo(cx+2*z,cy);g.stroke()}continue}
-  if(t===1){if(patS){diamond(cx,cy,hw+.5,hh+.5,patS);diamond(cx,cy,hw+.5,hh+.5,'rgba(35,16,5,.35)');diamond(cx,cy-.5*z,hw*.9,hh*.88,patS);diamond(cx,cy-.5*z,hw*.9,hh*.88,'rgba(255,200,140,.08)')}else{diamond(cx,cy,hw+.5,hh+.5,'#5c3a1c');diamond(cx,cy-.5*z,hw*.9,hh*.88,'#8d5b2c')}g.strokeStyle='rgba(60,32,12,.65)';g.lineWidth=2*z;
+  if(t===1){if(tileS)putTile(tileS,cx,cy,z);else if(patS){diamond(cx,cy,hw+.5,hh+.5,patS);diamond(cx,cy,hw+.5,hh+.5,'rgba(35,16,5,.35)');diamond(cx,cy-.5*z,hw*.9,hh*.88,patS);diamond(cx,cy-.5*z,hw*.9,hh*.88,'rgba(255,200,140,.08)')}else{diamond(cx,cy,hw+.5,hh+.5,'#5c3a1c');diamond(cx,cy-.5*z,hw*.9,hh*.88,'#8d5b2c')}g.strokeStyle='rgba(60,32,12,.65)';g.lineWidth=2*z;
    for(let k=-1;k<=1;k++){const o=k*.3,bx=cx-o*hw,by=cy+o*hh;g.beginPath();g.moveTo(bx-hw*.4,by-hh*.4);g.lineTo(bx+hw*.4,by+hh*.4);g.stroke()}}
+  else if(tilesG){const m=vnoise(x/5,y/5),n=Math.min(3,Math.floor(m*4)),d=t!==0?0:hash(x*3,y*7)<.08?1+(x+y)%3:hash(x*5,y*11)<.2?4+((x+y)&1):0;putTile(tilesG[n*6+d],cx,cy,z)}
   else{if(patG){diamond(cx,cy,hw+.5,hh+.5,patG);diamond(cx,cy,hw+.5,hh+.5,grassCol(x,y).replace('hsl(','hsla(').replace(')',',.3)'))}else diamond(cx,cy,hw+.5,hh+.5,grassCol(x,y))}
-  if(t===0&&hash(x*3,y*7)<.08){g.fillStyle=['#fff','#ffd43b','#ff8787'][(x+y)%3];g.beginPath();g.arc(cx+(hash(x,y)-.5)*hw,cy+(hash(y,x)-.5)*hh,1.6*z,0,7);g.fill()}
-  if(t===0&&hash(x*5,y*11)<.2){g.strokeStyle='#3c8a22';g.lineWidth=1.5*z;const bx=cx+(hash(y,x*2)-.5)*hw,by=cy+(hash(x*2,y)-.5)*hh;g.beginPath();g.moveTo(bx-3*z,by);g.lineTo(bx-4*z,by-5*z);g.moveTo(bx,by);g.lineTo(bx,by-7*z);g.moveTo(bx+3*z,by);g.lineTo(bx+4*z,by-5*z);g.stroke()}
+  if(!tilesG&&t===0&&hash(x*3,y*7)<.08){g.fillStyle=['#fff','#ffd43b','#ff8787'][(x+y)%3];g.beginPath();g.arc(cx+(hash(x,y)-.5)*hw,cy+(hash(y,x)-.5)*hh,1.6*z,0,7);g.fill()}
+  if(!tilesG&&t===0&&hash(x*5,y*11)<.2){g.strokeStyle='#3c8a22';g.lineWidth=1.5*z;const bx=cx+(hash(y,x*2)-.5)*hw,by=cy+(hash(x*2,y)-.5)*hh;g.beginPath();g.moveTo(bx-3*z,by);g.lineTo(bx-4*z,by-5*z);g.moveTo(bx,by);g.lineTo(bx,by-7*z);g.moveTo(bx+3*z,by);g.lineTo(bx+4*z,by-5*z);g.stroke()}
   if(t===3)drawTree(cx,cy,z,x,y);
   const cr=S.crops[i];if(cr)drawCrop(cx,cy,z,cr,tms);
-  const bd=S.b[i];if(bd&&BUILDINGS[bd])drawBuilding(cx,cy,z,BUILDINGS[bd]);
-  if(x===cxT&&y===cyT)drawChar(tms);
+  const bd=S.b[i];if(bd&&BUILDINGS[bd]){if(BUILDINGS[bd].im){bigs.push({x,y,cx,cy,b:BUILDINGS[bd],hs:x+y+(BUILDINGS[bd].fp%2===0?1:0)});hasBig=true}else drawBuilding(cx,cy,z,BUILDINGS[bd])}
+  if(x===cxT&&y===cyT){if(S.built&&Object.keys(S.built).length)charLate=true;else drawChar(tms)}
  }
+ {bigs.sort((p,q)=>p.hs-q.hs);const cd=CH.x+CH.y;let dr=false;
+  for(const h of bigs){if(charLate&&!dr&&h.hs>cd){drawChar(tms);dr=true}drawBig(h,z,hh)}
+  if(charLate&&!dr)drawChar(tms)}
  if(hover.x>=0&&hover.y>=0&&hover.x<N&&hover.y<N&&S.tool!=='pan'){const cx=(hover.x-hover.y)*hw+cam.x,cy=(hover.x+hover.y)*hh+cam.y;
   g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=2*z;g.beginPath();g.moveTo(cx,cy-hh);g.lineTo(cx+hw,cy);g.lineTo(cx,cy+hh);g.lineTo(cx-hw,cy);g.closePath();g.stroke()}
  g.font=`bold ${Math.round(16*DPR)}px sans-serif`;g.textAlign='center';
@@ -375,13 +413,16 @@ function render(tms){
  if(performance.now()<flashU){g.font=`bold ${Math.round(26*DPR)}px sans-serif`;g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=4;g.strokeText(flashT,W/2,H*.2);g.fillText(flashT,W/2,H*.2)}
 }
 function present(tms){
+ if(plain)return;
  gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sc);
  gl.useProgram(prog);gl.uniform1i(locs.tex,0);if(locs.res)gl.uniform2f(locs.res,W,H);if(locs.time)gl.uniform1f(locs.time,tms/1000);
  gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
-let lt=performance.now();
+let lt=performance.now(),lastR=0;
 function loop(tms){const dt=(tms-lt)/1000;lt=tms;const sp=600*dt*DPR;
  if(keys.w||keys.arrowup)cam.y+=sp;if(keys.s||keys.arrowdown)cam.y-=sp;if(keys.a||keys.arrowleft)cam.x+=sp;if(keys.d||keys.arrowright)cam.x-=sp;
- updateChar(dt);render(tms);present(tms);requestAnimationFrame(loop)}
+ updateChar(dt);
+ const fast=pointers.size>0||keys.w||keys.a||keys.s||keys.d||keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright;
+ if(fast||tms-lastR>=30){lastR=tms;render(tms);present(tms)}requestAnimationFrame(loop)}
 // ---------- mode edit HUD ----------
 const HUDN={res:'Koin & uang',lvlwrap:'Level & XP',btnShader:'Tombol pause',market:'Tombol pasar'};
 // Format layout: {"idElemen":{"x":geser-px,"y":geser-px,"s":skala}}
