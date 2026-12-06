@@ -446,4 +446,9 @@ document.addEventListener('pointerup',()=>{if(drag){drag=null;writeHud()}});
 applyHud();document.getElementById('hudjson').value=JSON.stringify(HL,null,1);
 hud();requestAnimationFrame(loop);
 setInterval(save,5000);addEventListener('beforeunload',save);
+
+// ---------- simpan aset ke HP (offline) ----------
+if('serviceWorker' in navigator){const first=!navigator.serviceWorker.controller;
+ navigator.serviceWorker.register('sw.js').then(r=>{if(first){flash('Mengunduh aset ke HP…');const w=r.installing||r.waiting;
+  if(w)w.addEventListener('statechange',()=>{if(w.state==='activated')flash('Aset tersimpan di HP ✔ bisa offline')})}}).catch(()=>{})}
 </script></body></html>
