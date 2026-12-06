@@ -285,6 +285,11 @@ function setZoom(z,sx,sy){z=Math.max(.25,Math.min(3,z));const k=z/cam.z;cam.x=sx
 glc.addEventListener('wheel',e=>{e.preventDefault();setZoom(cam.z*(e.deltaY<0?1.1:1/1.1),e.clientX*DPR,e.clientY*DPR)},{passive:false});
 const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
 // ---------- rendering ----------
+// ---------- tekstur tanah & rumput (file PNG di folder texture/) ----------
+const TEX_G=mkImg('texture/tanah_hijau.png'),TEX_S=mkImg('texture/tanah_coklat.png');let patG=null,patS=null;
+function texOK(i){return i.complete&&i.naturalWidth>0}
+function updTex(z){try{if(!patG&&texOK(TEX_G))patG=g.createPattern(TEX_G,'repeat');if(!patS&&texOK(TEX_S))patS=g.createPattern(TEX_S,'repeat');
+ if(patG)patG.setTransform(new DOMMatrix([.75*z,0,0,.75*z,cam.x,cam.y]));if(patS)patS.setTransform(new DOMMatrix([.5*z,0,0,.5*z,cam.x,cam.y]))}catch(e){patG=patS=null}}
 function diamond(cx,cy,w,h,fill){g.beginPath();g.moveTo(cx,cy-h);g.lineTo(cx+w,cy);g.lineTo(cx,cy+h);g.lineTo(cx-w,cy);g.closePath();g.fillStyle=fill;g.fill()}
 function grassCol(x,y){const n=hash(x,y),m=vnoise(x/5,y/5);return `hsl(${84+m*14},${66+n*8}%,${53+m*9+n*3+((x+y)&1)*1.5}%)`}
 function softShadow(x,y,rx,ry,a){g.save();g.translate(x,y);g.scale(1,ry/rx);const gr=g.createRadialGradient(0,0,rx*.15,0,0,rx);gr.addColorStop(0,`rgba(25,60,15,${a})`);gr.addColorStop(.6,`rgba(25,60,15,${a*.55})`);gr.addColorStop(1,'rgba(25,60,15,0)');g.fillStyle=gr;g.beginPath();g.arc(0,0,rx,0,7);g.fill();g.restore()}
@@ -341,7 +346,7 @@ function drawBuilding(cx,cy,z,b){z*=BUILD_SCALE;if(b.draw)return b.draw(g,cx,cy,
  g.fillStyle='rgba(255,255,255,.22)';g.beginPath();g.moveTo(L[0],L[1]);g.lineTo(ax,ay);g.lineTo(ax+(L[0]-ax)*.55,ay+(L[1]-ay)*.55+d*.1);g.closePath();g.fill()}
 function render(tms){
  g.clearRect(0,0,W,H);g.fillStyle='#2b7a3a';g.fillRect(0,0,W,H);
- const z=cam.z,hw=TW/2*z,hh=TH/2*z;
+ const z=cam.z,hw=TW/2*z,hh=TH/2*z;updTex(z);
  const cxT=Math.round(CH.x),cyT=Math.round(CH.y);
  const a=toTile(0,0),b=toTile(W,0),c=toTile(0,H),d=toTile(W,H);
  const minX=Math.max(0,Math.min(a.x,b.x,c.x,d.x)-2),maxX=Math.min(N-1,Math.max(a.x,b.x,c.x,d.x)+2);
@@ -352,9 +357,9 @@ function render(tms){
   const i=y*N+x,t=S.t[i];
   if(t===2){const w=Math.sin(tms/700+x*.9+y*.6)*.5+.5;diamond(cx,cy,hw+.5,hh+.5,`hsl(${198+w*8},82%,${52+w*8}%)`);
    if(w>.85){g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=z;g.beginPath();g.moveTo(cx-6*z,cy);g.lineTo(cx+2*z,cy);g.stroke()}continue}
-  if(t===1){diamond(cx,cy,hw+.5,hh+.5,'#5c3a1c');diamond(cx,cy-.5*z,hw*.9,hh*.88,'#8d5b2c');g.strokeStyle='rgba(60,32,12,.65)';g.lineWidth=2*z;
+  if(t===1){if(patS){diamond(cx,cy,hw+.5,hh+.5,patS);diamond(cx,cy,hw+.5,hh+.5,'rgba(35,16,5,.35)');diamond(cx,cy-.5*z,hw*.9,hh*.88,patS);diamond(cx,cy-.5*z,hw*.9,hh*.88,'rgba(255,200,140,.08)')}else{diamond(cx,cy,hw+.5,hh+.5,'#5c3a1c');diamond(cx,cy-.5*z,hw*.9,hh*.88,'#8d5b2c')}g.strokeStyle='rgba(60,32,12,.65)';g.lineWidth=2*z;
    for(let k=-1;k<=1;k++){const o=k*.3,bx=cx-o*hw,by=cy+o*hh;g.beginPath();g.moveTo(bx-hw*.4,by-hh*.4);g.lineTo(bx+hw*.4,by+hh*.4);g.stroke()}}
-  else diamond(cx,cy,hw+.5,hh+.5,grassCol(x,y));
+  else{if(patG){diamond(cx,cy,hw+.5,hh+.5,patG);diamond(cx,cy,hw+.5,hh+.5,grassCol(x,y).replace('hsl(','hsla(').replace(')',',.3)'))}else diamond(cx,cy,hw+.5,hh+.5,grassCol(x,y))}
   if(t===0&&hash(x*3,y*7)<.08){g.fillStyle=['#fff','#ffd43b','#ff8787'][(x+y)%3];g.beginPath();g.arc(cx+(hash(x,y)-.5)*hw,cy+(hash(y,x)-.5)*hh,1.6*z,0,7);g.fill()}
   if(t===0&&hash(x*5,y*11)<.2){g.strokeStyle='#3c8a22';g.lineWidth=1.5*z;const bx=cx+(hash(y,x*2)-.5)*hw,by=cy+(hash(x*2,y)-.5)*hh;g.beginPath();g.moveTo(bx-3*z,by);g.lineTo(bx-4*z,by-5*z);g.moveTo(bx,by);g.lineTo(bx,by-7*z);g.moveTo(bx+3*z,by);g.lineTo(bx+4*z,by-5*z);g.stroke()}
   if(t===3)drawTree(cx,cy,z,x,y);
