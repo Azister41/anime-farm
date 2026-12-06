@@ -34,6 +34,9 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #panel button{background:#2f9e44;cursor:pointer;font-weight:700}
 #err{color:#ff8787;font-size:11px;white-space:pre-wrap}
 #rotBtn{display:none;right:6px;bottom:74px;pointer-events:auto;cursor:pointer;background:linear-gradient(#5bb7ff,#1f78dc);border:3px solid #fff;border-radius:14px;padding:5px 9px;font:800 11px system-ui;text-shadow:0 1px 2px #000;box-shadow:0 3px 0 #0c4a9e}
+#bldBar{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:none;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:96vw;background:rgba(0,0,0,.82);padding:6px 10px;border-radius:12px;font-size:12px;z-index:25;border:2px solid #ffd43b}
+#bldBar button{padding:6px 10px;border-radius:8px;border:0;background:#2f9e44;color:#fff;font-weight:700;font-size:12px}
+#bldSell{background:#c0392b!important}
 #msg{top:48px;left:8px;font-size:12px;opacity:.85;background:rgba(0,0,0,.4);padding:4px 8px;border-radius:8px}
 #panel{top:66px}#msg{top:100px;left:8px;max-width:62vw;animation:fo 1s 9s forwards}@keyframes fo{to{opacity:0}}
 body.edit .hud{pointer-events:auto!important;outline:2px dashed #ffd43b;cursor:move}
@@ -91,6 +94,7 @@ body.edit #edbar{display:flex}
  <small>Format: fragment shader WebGL1 dengan <code>uniform sampler2D uTexture; uniform vec2 uResolution; uniform float uTime; varying vec2 vUv;</code></small>
 </div>
 <div id="shop"><div id="shopTabs"></div><div id="shopGrid"></div></div>
+<div id="bldBar"><b id="bldName"></b><button onclick="bldRot()">🔄 Putar</button><button id="bldMoveBtn" onclick="bldMove()">✥ Pindah</button><button id="bldSell" onclick="bldSell()">💰 Jual</button><button onclick="bldClose()">✕</button></div>
 <div id="edbar"><b id="edname">Ketuk elemen HUD</b><input type="range" id="edscale" min="30" max="250" value="100" oninput="setScale(this.value/100)"><button onclick="resetSel()">Reset</button><button onclick="stopEdit()">Selesai</button></div>
 <script src="aset_ui.js"></script>
 <script src="aset_karakter.js"></script>
@@ -120,7 +124,8 @@ const TOOLS=[
  {id:'berry',label:'🍓 Stroberi',sub:'20🪙'},
  {id:'harvest',label:'🧺 Panen'},
  {id:'chop',label:'🪓 Tebang',sub:'+3🪙'},
- {id:'build',label:'🔨 Palu'}
+ {id:'build',label:'🔨 Palu'},
+ {id:'manage',label:'🧰 Atur',sub:'Pindah/Jual'}
 ];
 function hash(x,y){let h=(x*374761393+y*668265263)^(x*y*1274126177);h=(h^(h>>>13))*1274126177;return ((h^(h>>>16))>>>0)/4294967295}
 function vnoise(x,y){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;
@@ -231,7 +236,7 @@ for(const id in BUILDINGS){const b=BUILDINGS[id];TOOLS.push({id,label:b.icon+' '
 const ICONS={pan:ASET_UI.ic_pan,plow:ASET_UI.ic_plow,harvest:ASET_UI.ic_harvest,chop:ASET_UI.ic_chop,hammer:ASET_UI.ic_hammer};
 ICONS.build=ICONS.hammer;for(const id in BUILDINGS)if(BUILDINGS[id].src)ICONS[id]=BUILDINGS[id].src;
 const CATALOG=[
- {name:'Alat',items:['pan','plow','harvest','chop','build']},
+ {name:'Alat',items:['pan','plow','harvest','chop','build','manage']},
  {name:'Tanaman',items:['wheat','corn','berry']},
  {name:'Buah',items:[]},
  {name:'Bangunan',items:Object.keys(BUILDINGS)},
@@ -256,16 +261,40 @@ function hud(){document.getElementById('coins').textContent=S.coins.toLocaleStri
  const n=xpNeed(S.lvl);document.getElementById('xpbar').style.width=(100*S.xp/n)+'%';document.getElementById('xptxt').textContent=S.xp+' / '+n}
 function addXp(a){S.xp+=a;while(S.xp>=xpNeed(S.lvl)){S.xp-=xpNeed(S.lvl);S.lvl++;S.coins+=50;S.gems=(S.gems||0)+2;flash('Naik level '+S.lvl+'! +50🪙 +2💵')}hud()}
 let flashT='',flashU=0;function flash(m){flashT=m;flashU=performance.now()+2500}
+let MV=null,sellArm=0;
+function bldCells(o){const bb=BUILDINGS[S.b[o]],fp=bb.fp||1,o0=-Math.floor((fp-1)/2),ox=o%N,oy=Math.floor(o/N),r=[];
+ if(!bb.fp)return [o];for(let a=0;a<fp;a++)for(let c=0;c<fp;c++)r.push((oy+o0+c)*N+(ox+o0+a));return r}
+function canPlace(o,x,y){const bb=BUILDINGS[S.b[o]],fp=bb.fp||1,o0=bb.fp?-Math.floor((fp-1)/2):0,old=new Set(bldCells(o));
+ for(let a=0;a<fp;a++)for(let c=0;c<fp;c++){const xx=x+o0+a,yy=y+o0+c;if(xx<0||yy<0||xx>=N||yy>=N)return false;const j=yy*N+xx;
+  if(S.t[j]!==0||S.crops[j])return false;if(S.b[j]&&!old.has(j))return false;if(Math.round(CH.x)===xx&&Math.round(CH.y)===yy)return false}return true}
+function moveBld(o,x,y){const id=S.b[o],f=S.bf[o]||'sw',bb=BUILDINGS[id];bldCells(o).forEach(j=>delete S.b[j]);delete S.bf[o];
+ const n=y*N+x;if(bb.fp){const fp=bb.fp,o0=-Math.floor((fp-1)/2);for(let a=0;a<fp;a++)for(let c=0;c<fp;c++)S.b[(y+o0+c)*N+(x+o0+a)]='_'}
+ S.b[n]=id;S.bf[n]=f;return n}
+function refund(bb){return Math.floor((bb.cost||0)*.5)}
+function showBar(){const el=document.getElementById('bldBar');if(!MV||!S.b[MV.o]||!BUILDINGS[S.b[MV.o]]){MV=null;el.style.display='none';return}
+ const bb=BUILDINGS[S.b[MV.o]];document.getElementById('bldName').textContent=bb.name+(MV.mode==='move'?' · ketuk petak tujuan':'');
+ document.getElementById('bldMoveBtn').textContent=MV.mode==='move'?'✕ Batal pindah':'✥ Pindah';
+ document.getElementById('bldSell').textContent=(sellArm?'Yakin? ':'💰 Jual ')+'+'+refund(bb)+'🪙';el.style.display='flex'}
+function manageTap(x,y){sellArm=0;
+ if(MV&&MV.mode==='move'){if(canPlace(MV.o,x,y)){MV.o=moveBld(MV.o,x,y);MV.mode='select';flash('Bangunan dipindah ✔');hud()}else flash('Tidak muat di sini');showBar();return}
+ const o=findBld(x,y);MV=o===null?null:{o,mode:'select'};showBar()}
+function bldRot(){if(!MV)return;sellArm=0;const o=MV.o;S.bf[o]=(S.bf[o]||'sw')==='sw'?'se':'sw';flash('Menghadap '+(S.bf[o]==='se'?'Tenggara ↘':'Barat Daya ↙'));showBar()}
+function bldMove(){if(!MV)return;sellArm=0;MV.mode=MV.mode==='move'?'select':'move';showBar()}
+function bldSell(){if(!MV)return;if(!sellArm){sellArm=1;showBar();return}
+ const o=MV.o,id=S.b[o],bb=BUILDINGS[id],r=refund(bb);bldCells(o).forEach(j=>delete S.b[j]);delete S.bf[o];if(bb.once)delete S.built[id];
+ S.coins+=r;pops.push({x:o%N,y:Math.floor(o/N),t:performance.now(),txt:'+'+r});flash(bb.name+' dijual');MV=null;sellArm=0;showBar();hud()}
+function bldClose(){MV=null;sellArm=0;showBar()}
 function findBld(x,y){const j=y*N+x,v=S.b[j];if(v&&v!=='_'&&BUILDINGS[v])return j;if(v!=='_')return null;
  for(let a=-3;a<=3;a++)for(let c=-3;c<=3;c++){const ox=x-a,oy=y-c;if(ox<0||oy<0||ox>=N||oy>=N)continue;const k=oy*N+ox,bb=BUILDINGS[S.b[k]];
   if(bb&&bb.fp){const o0=-Math.floor((bb.fp-1)/2);if(a>=o0&&a<o0+bb.fp&&c>=o0&&c<o0+bb.fp)return k}}return null}
-function updRot(){const el=document.getElementById('rotBtn'),show=S.tool==='build'||!!BUILDINGS[S.tool],d=show?'block':'none';if(el.style.display!==d)el.style.display=d;
+function updRot(){if(MV&&S.tool!=='manage'){MV=null;sellArm=0;showBar()}const el=document.getElementById('rotBtn'),show=S.tool==='build'||!!BUILDINGS[S.tool],d=show?'block':'none';if(el.style.display!==d)el.style.display=d;
  if(show){const t='🔄 Hadap: '+(S.bface==='se'?'Tenggara ↘':'Barat Daya ↙');if(el.textContent!==t)el.textContent=t}}
 function rotFace(){S.bface=S.bface==='se'?'sw':'se';updRot()}
 // ---------- game actions ----------
 function now(){return Date.now()/1000}
 function act(x,y){
  if(x<0||y<0||x>=N||y>=N)return;const i=y*N+x,t=S.t[i],tool=S.tool;
+ if(tool==='manage'){manageTap(x,y);return}
  if(tool==='build'||BUILDINGS[tool]){const o=findBld(x,y);if(o!==null){S.bf[o]=(S.bf[o]||'sw')==='sw'?'se':'sw';flash('Bangunan menghadap '+(S.bf[o]==='se'?'Tenggara ↘':'Barat Daya ↙'));hud();return}}
  if(tool==='plow'){if(t===0&&!S.b[i]&&S.coins>=2){S.t[i]=1;S.coins-=2}}
  else if(CROPS[tool]){const c=CROPS[tool];if(t===1&&!S.crops[i]&&S.coins>=c.cost&&S.lvl>=(tool==='berry'?3:tool==='corn'?2:1)){S.coins-=c.cost;S.crops[i]={k:tool,at:now()}}
@@ -292,12 +321,12 @@ glc.addEventListener('contextmenu',e=>e.preventDefault());
 glc.addEventListener('pointerdown',e=>{glc.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX*DPR,y:e.clientY*DPR});
  if(pointers.size===2){const [a,b]=[...pointers.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);zoom0=cam.z;mode='pinch';tap=null;return}
  mode=(e.button===2||e.button===1||S.tool==='pan')?'pan':'tool';tap={x:e.clientX,y:e.clientY,ok:S.tool==='pan'&&e.button===0};
- if(mode==='tool'){const t=toTile(e.clientX*DPR,e.clientY*DPR);last=t;act(t.x,t.y);walkTo(t)}});
+ if(mode==='tool'){const t=toTile(e.clientX*DPR,e.clientY*DPR);last=t;act(t.x,t.y);if(S.tool!=='manage')walkTo(t)}});
 glc.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId),sx=e.clientX*DPR,sy=e.clientY*DPR;
  hover=toTile(sx,sy);if(!p)return;
  if(mode==='pinch'&&pointers.size===2){p.x=sx;p.y=sy;const [a,b]=[...pointers.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);setZoom(zoom0*d/pinch0,(a.x+b.x)/2,(a.y+b.y)/2);return}
  if(mode==='pan'){cam.x+=sx-p.x;cam.y+=sy-p.y}
- else if(mode==='tool'){const t=toTile(sx,sy);if(t.x!==last.x||t.y!==last.y){last=t;act(t.x,t.y)}}
+ else if(mode==='tool'&&S.tool!=='manage'){const t=toTile(sx,sy);if(t.x!==last.x||t.y!==last.y){last=t;act(t.x,t.y)}}
  p.x=sx;p.y=sy});
 function up(e){if(tap&&tap.ok&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<8)walkTo(toTile(e.clientX*DPR,e.clientY*DPR));tap=null;pointers.delete(e.pointerId);if(pointers.size<2&&mode==='pinch')mode=null;if(pointers.size===0)mode=null}
 glc.addEventListener('pointerup',up);glc.addEventListener('pointercancel',up);
@@ -400,8 +429,7 @@ function render(tms){
   const i=y*N+x,t=S.t[i];
   if(t===2){const w=Math.sin(tms/700+x*.9+y*.6)*.5+.5;diamond(cx,cy,hw+.5,hh+.5,`hsl(${198+w*8},82%,${52+w*8}%)`);
    if(w>.85){g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=z;g.beginPath();g.moveTo(cx-6*z,cy);g.lineTo(cx+2*z,cy);g.stroke()}continue}
-  if(t===0&&S.b[i]){if(tileS)putTile(tileS,cx,cy,z);else{diamond(cx,cy,hw+.5,hh+.5,patS||'#5c3a1c');diamond(cx,cy,hw+.5,hh+.5,'rgba(35,16,5,.3)')}}
-  else if(t===1){if(tileS)putTile(tileS,cx,cy,z);else if(patS){diamond(cx,cy,hw+.5,hh+.5,patS);diamond(cx,cy,hw+.5,hh+.5,'rgba(35,16,5,.35)');diamond(cx,cy-.5*z,hw*.9,hh*.88,patS);diamond(cx,cy-.5*z,hw*.9,hh*.88,'rgba(255,200,140,.08)')}else{diamond(cx,cy,hw+.5,hh+.5,'#5c3a1c');diamond(cx,cy-.5*z,hw*.9,hh*.88,'#8d5b2c')}g.strokeStyle='rgba(60,32,12,.65)';g.lineWidth=2*z;
+  if(t===1){if(tileS)putTile(tileS,cx,cy,z);else if(patS){diamond(cx,cy,hw+.5,hh+.5,patS);diamond(cx,cy,hw+.5,hh+.5,'rgba(35,16,5,.35)');diamond(cx,cy-.5*z,hw*.9,hh*.88,patS);diamond(cx,cy-.5*z,hw*.9,hh*.88,'rgba(255,200,140,.08)')}else{diamond(cx,cy,hw+.5,hh+.5,'#5c3a1c');diamond(cx,cy-.5*z,hw*.9,hh*.88,'#8d5b2c')}g.strokeStyle='rgba(60,32,12,.65)';g.lineWidth=2*z;
    for(let k=-1;k<=1;k++){const o=k*.3,bx=cx-o*hw,by=cy+o*hh;g.beginPath();g.moveTo(bx-hw*.4,by-hh*.4);g.lineTo(bx+hw*.4,by+hh*.4);g.stroke()}}
   else if(tilesG){const m=vnoise(x/5,y/5),n=Math.min(3,Math.floor(m*4)),d=t!==0?0:hash(x*3,y*7)<.08?1+(x+y)%3:hash(x*5,y*11)<.2?4+((x+y)&1):0;putTile(tilesG[n*6+d],cx,cy,z)}
   else{if(patG){diamond(cx,cy,hw+.5,hh+.5,patG);diamond(cx,cy,hw+.5,hh+.5,grassCol(x,y).replace('hsl(','hsla(').replace(')',',.3)'))}else diamond(cx,cy,hw+.5,hh+.5,grassCol(x,y))}
@@ -417,6 +445,10 @@ function render(tms){
   if(charLate&&!dr)drawChar(tms)}
  if(hover.x>=0&&hover.y>=0&&hover.x<N&&hover.y<N&&S.tool!=='pan'){const cx=(hover.x-hover.y)*hw+cam.x,cy=(hover.x+hover.y)*hh+cam.y;
   g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=2*z;g.beginPath();g.moveTo(cx,cy-hh);g.lineTo(cx+hw,cy);g.lineTo(cx,cy+hh);g.lineTo(cx-hw,cy);g.closePath();g.stroke()}
+ if(MV&&S.b[MV.o]&&BUILDINGS[S.b[MV.o]]){const bb=BUILDINGS[S.b[MV.o]],fp=bb.fp||1,o0=bb.fp?-Math.floor((fp-1)/2):0;let ox=MV.o%N,oy=Math.floor(MV.o/N),col='rgba(255,230,80,.95)';
+  if(MV.mode==='move'&&hover.x>=0&&hover.y>=0&&hover.x<N&&hover.y<N){ox=hover.x;oy=hover.y;col=canPlace(MV.o,ox,oy)?'rgba(120,255,120,.95)':'rgba(255,90,90,.95)'}
+  g.lineWidth=2.5*z;g.strokeStyle=col;
+  for(let a=0;a<fp;a++)for(let c=0;c<fp;c++){const tx=ox+o0+a,ty=oy+o0+c,cx=(tx-ty)*hw+cam.x,cy=(tx+ty)*hh+cam.y;g.beginPath();g.moveTo(cx,cy-hh);g.lineTo(cx+hw,cy);g.lineTo(cx,cy+hh);g.lineTo(cx-hw,cy);g.closePath();g.stroke()}}
  g.font=`bold ${Math.round(16*DPR)}px sans-serif`;g.textAlign='center';
  for(let k=pops.length-1;k>=0;k--){const p=pops[k],age=(performance.now()-p.t)/900;if(age>1){pops.splice(k,1);continue}
   g.fillStyle=`rgba(255,230,80,${1-age})`;g.strokeStyle=`rgba(0,0,0,${1-age})`;g.lineWidth=3;const px=(p.x-p.y)*hw+cam.x,py=(p.x+p.y)*hh+cam.y-30*z*(1+age);g.strokeText(p.txt,px,py);g.fillText(p.txt,px,py)}
