@@ -580,8 +580,12 @@ function groundPatch(b,gx,gy,dw,dh,fl){const x0=gx-b.ax*dw,y0=gy-b.ay*dh,o=g.glo
   for(let i=n-1;i>=0;i--){if(sm[i]<0)continue;g.lineTo(x0+dw*i/(n-1)+dw*.01,y0+dh*sm[i]+dh*th)}
   g.closePath();g.fill()}
  g.restore();g.globalAlpha=o}
+// ukuran bangunan mengikuti jumlah petak: bagian gambar yang terlebar dibuat selebar area fp x fp (FIT_SCALE 1 = pas, 1.1 = 10% lebih besar)
+const FIT_SCALE=1;
+function fitOf(b){if(b._fit)return b._fit;const im=b.im,w=128,hh=Math.max(1,Math.round(w*im.naturalHeight/im.naturalWidth)),c=mkC(w,hh),x=c.getContext('2d');x.drawImage(im,0,0,w,hh);let f=BIG_SCALE;
+ try{const d=x.getImageData(0,0,w,hh).data;let l=w,r=-1;for(let j=0;j<hh;j++)for(let i=0;i<w;i++)if(d[(j*w+i)*4+3]>40){if(i<l)l=i;if(i>r)r=i}if(r>l)f=FIT_SCALE*w/(r-l+1)}catch(e){}return b._fit=f}
 function drawBig(h,z,hh){const b=h.b,im=b.im;if(!texOK(im)){if(im.complete)drawBuilding(h.cx,h.cy,z,b);return}
- const dw=b.fp*TW*z*BIG_SCALE,dh=dw*im.naturalHeight/im.naturalWidth,gx=h.cx,gy=h.cy+(b.fp%2===0?hh:0);
+ const dw=b.fp*TW*z*fitOf(b),dh=dw*im.naturalHeight/im.naturalWidth,gx=h.cx,gy=h.cy+(b.fp%2===0?hh:0);
  if(b.ground)groundPatch(b,gx,gy,dw,dh,h.fl);else softShadow(gx+dw*.04,gy+dh*.04,dw*.55,dh*.2,.28);
  if(h.fl){g.save();g.translate(gx,0);g.scale(-1,1);g.drawImage(im,-b.ax*dw,gy-b.ay*dh,dw,dh);g.restore()}else g.drawImage(im,gx-b.ax*dw,gy-b.ay*dh,dw,dh)}
 function render(tms){
