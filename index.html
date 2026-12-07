@@ -40,6 +40,23 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #bldBar{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:none;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:96vw;background:rgba(0,0,0,.82);padding:6px 10px;border-radius:12px;font-size:12px;z-index:25;border:2px solid #ffd43b}
 #bldBar button{padding:6px 10px;border-radius:8px;border:0;background:#2f9e44;color:#fff;font-weight:700;font-size:12px}
 #bldSell{background:#c0392b!important}
+#testBadge{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:40;background:#ffde59;color:#111;font:800 11px system-ui;padding:5px 10px;border-radius:20px;border:2px solid #111;box-shadow:0 3px 8px rgba(0,0,0,.4);white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}
+#storePanel{position:fixed;left:6px;right:6px;bottom:6px;z-index:30;display:none;background:rgba(14,28,52,.97);border:3px solid #fff;border-radius:16px 16px 0 0;padding:10px 12px 12px;max-height:70vh;overflow:auto}
+#storePanel h3{margin:0 0 8px;font-size:14px}
+.storeRow{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border-radius:10px;padding:6px 8px;margin-bottom:6px;font-size:13px}
+.storeRow img{width:28px;height:28px;object-fit:contain}
+.storeRow button{margin-left:auto;padding:5px 10px;border-radius:8px;border:0;background:#e67e22;color:#fff;font-weight:700}
+#storePanel .sellAllBtn{background:#2f9e44;color:#fff;border:0;padding:7px 12px;border-radius:8px;font-weight:700}
+#storePanel .closeBtn{background:#c0392b;color:#fff;border:0;padding:7px 12px;border-radius:8px;font-weight:700}
+#toolPanel{position:fixed;left:6px;right:6px;bottom:6px;z-index:30;display:none;background:rgba(28,22,10,.97);border:3px solid #ffd43b;border-radius:16px 16px 0 0;padding:10px 12px 12px;max-height:70vh;overflow:auto}
+#toolPanel h3{margin:0 0 8px;font-size:14px}
+.toolRow{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border-radius:10px;padding:6px 8px;margin-bottom:6px;font-size:13px}
+.toolRow img{width:28px;height:28px;object-fit:contain}
+.toolRow .tbtn{margin-left:auto;display:flex;gap:6px}
+.toolRow button{padding:5px 10px;border-radius:8px;border:0;background:#2f9e44;color:#fff;font-weight:700}
+.toolRow button.upBtn{background:#e67e22}
+.toolRow button.onBtn{background:#1971c2}
+#toolPanel .closeBtn{background:#c0392b;color:#fff;border:0;padding:7px 12px;border-radius:8px;font-weight:700}
 #msg{top:48px;left:8px;font-size:12px;opacity:.85;background:rgba(0,0,0,.4);padding:4px 8px;border-radius:8px}
 #panel{top:66px}#msg{top:100px;left:8px;max-width:62vw;animation:fo 1s 9s forwards}@keyframes fo{to{opacity:0}}
 body.edit .hud{pointer-events:auto!important;outline:2px dashed #ffd43b;cursor:move}
@@ -69,7 +86,8 @@ body.edit #edbar{display:flex}
 #shopGrid .tool small{color:#b4540a;font-size:8px}
 #shopGrid .tool.on{background:rgba(160,225,100,.75);border-color:#2f7d1a;box-shadow:0 2px 0 #1d5a10}
 .icn{height:22px;display:block;margin:0 auto 2px}
-</style></head><body>
+</style>  <script src="hewan.js"></script>
+</head><body>
 <canvas id="gl"></canvas>
 <div class="hud" id="res">
  <div class="rrow first"><img class="ricon" data-aset="icoKoin"><div class="rbar"><span id="coins">0</span></div></div>
@@ -79,9 +97,12 @@ body.edit #edbar{display:flex}
 <img class="hud" id="btnShader" data-aset="btnShader" onclick="togglePanel()">
 <div class="hud" id="market" onclick="toggleShop()"><img data-aset="market"></div>
 <div class="hud" id="rotBtn" onclick="rotFace()"></div>
+<div id="testBadge">🧪 MODE TES - Semua Terbuka · Koin ∞ · Level 99 · Bangunan bebas · Panen instan</div>
 <div class="hud" id="msg">Klik/seret = pakai alat • Klik kanan/seret (atau alat ✋) = geser • Scroll/pinch = zoom • WASD = geser</div>
 <div id="panel">
  <b>Menu</b>
+ <button id="testToggleBtn" onclick="toggleTestMode()" style="background:#ffde59;color:#111">🧪 Matikan Mode Tes (kunci lagi)</button>
+ <small>Mode Tes: semua alat, tanaman, buah & bangunan terbuka, gratis, tanpa syarat level / 1x, panen instan. Matikan kalau mau tes balancing lagi.</small>
  <button onclick="startEdit()">✎ Mode Edit HUD (geser &amp; ubah ukuran)</button>
  <small>Layout HUD (JSON, bisa kamu edit / tempel):</small>
  <textarea id="hudjson" spellcheck="false" style="height:90px"></textarea>
@@ -98,7 +119,9 @@ body.edit #edbar{display:flex}
 </div>
 <div id="shop"><div id="shopTabs"></div><div id="shopGrid"></div></div>
 <div id="plBar"><b id="plName"></b><button onclick="plOK()">✔ Bangun</button><button onclick="plCancel()">✕</button></div>
-<div id="bldBar"><b id="bldName"></b><button onclick="bldRot()">🔄 Putar</button><button id="bldMoveBtn" onclick="bldMove()">✥ Pindah</button><button id="bldSell" onclick="bldSell()">💰 Jual</button><button onclick="bldClose()">✕</button></div>
+<div id="bldBar"><b id="bldName"></b><button onclick="bldRot()">🔄 Putar</button><button id="bldMoveBtn" onclick="bldMove()">✥ Pindah</button><button id="bldSell" onclick="bldSell()">💰 Jual</button><button id="bldStoreBtn" onclick="openStore()" style="display:none;background:#e67e22">📦 Buka Lumbung</button><button id="bldToolBtn" onclick="openToolShed()" style="display:none;background:#ffd43b;color:#111">🧰 Buka Gudang Alat</button><button onclick="bldClose()">✕</button></div>
+<div id="storePanel"><h3>📦 Lumbung - Gudang Buah & Tanaman</h3><div id="storeList"></div><div id="storeTotal" style="font-size:13px;margin:8px 0"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="sellAllBtn" onclick="storeSellAll()">💰 Jual Semua</button><button class="closeBtn" onclick="closeStore()">✕ Tutup</button></div><small style="display:block;margin-top:8px;opacity:.8">Panen masuk ke Lumbung kalau Lumbung sudah dibangun. Kalau belum ada Lumbung, panen langsung jadi koin.</small></div>
+<div id="toolPanel"><h3>🧰 Gudang Alat - Simpan & Upgrade Alat</h3><div id="toolList"></div><div id="toolTotal" style="font-size:13px;margin:8px 0"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="closeBtn" onclick="closeToolShed()">✕ Tutup</button></div><small style="display:block;margin-top:8px;opacity:.8">Ketuk Gudang Alat pakai 🧰 Atur, lalu Buka Gudang Alat. Pakai = ganti alat aktif. Upgrade Bajak = bajak lebih luas (Lv.1: 1 petak, Lv.2: + bentuk +, Lv.3: 3x3). Gratis di Mode Tes.</small></div>
 <div id="edbar"><b id="edname">Ketuk elemen HUD</b><input type="range" id="edscale" min="30" max="250" value="100" oninput="setScale(this.value/100)"><button onclick="resetSel()">Reset</button><button onclick="stopEdit()">Selesai</button></div>
 <script src="aset_ui.js"></script>
 <script src="aset_karakter.js"></script>
@@ -110,7 +133,9 @@ body.edit #edbar{display:flex}
 })();
 </script>
 <script>
+// FIX PALU v2 + STROBERI ke Buah + LUMBUNG + GUDANG ALAT + MODE TES - Semua terbuka. TEST_MODE=false untuk mode normal.
 'use strict';
+let TEST_MODE=true; // 🧪 MODE TES: true = semua terbuka (gratis, tanpa level, tanpa batas 1x, panen instan). Ganti ke false untuk mode normal / balancing.
 const TK=1.5; // pembesar kotak grid (1 = awal)
 const N=128, TW=64*TK, TH=32*TK;
 const CHAR_H=64,CHAR_SCALE=1.2,CHAR_SPEED=3; // ukuran karakter & kecepatan jalan (petak/detik)
@@ -119,7 +144,7 @@ const TREE_SCALE=3*TK, BUILD_SCALE=3.2; // ukuran pohon & bangunan (1 = awal). U
 const CROPS={
  wheat:{name:'Gandum',icon:'🌾',cost:5,sell:12,time:20,xp:3,col:'#e6c84a'},
  corn:{name:'Jagung',icon:'🌽',cost:10,sell:28,time:40,xp:7,col:'#a9d34a'},
- berry:{name:'Stroberi',icon:'🍓',cost:20,sell:60,time:70,xp:15,col:'#e03131'}
+ berry:{name:'Stroberi',icon:'🍓',cost:20,sell:60,time:70,xp:15,col:'#e03131',img:'buah/stroberi.png',plant:'tanaman/stroberi_pohon.png'}
 };
 const TOOLS=[
  {id:'pan',label:'✋ Geser'},
@@ -147,17 +172,26 @@ function newGame(){
   if(d<9)continue;
   if(n<0.30)t[y*N+x]=2;
  }
- return {coins:100,gems:0,xp:0,lvl:1,t,crops:{},cam:{x:0,y:0,z:1},tool:'plow'};
+ return {coins:TEST_MODE?999999:100,gems:TEST_MODE?9999:0,xp:0,lvl:TEST_MODE?99:1,t,crops:{},store:{},animals:{},toolLv:{plow:1},testMode:TEST_MODE?1:0,cam:{x:0,y:0,z:1},tool:'plow'};
 }
 function xpNeed(l){return 20+l*l*15}
-function save(){try{localStorage.setItem('kebun_save',JSON.stringify({coins:S.coins,gems:S.gems||0,b:S.b||{},built:S.built||{},bf:S.bf||{},bface:S.bface,ntr:S.ntr,ch:{x:CH.x,y:CH.y},xp:S.xp,lvl:S.lvl,t:Array.from(S.t),crops:S.crops,cam:S.cam,tool:S.tool}))}catch(e){}}
+function save(){try{localStorage.setItem('kebun_save',JSON.stringify({coins:S.coins,gems:S.gems||0,b:S.b||{},built:S.built||{},bf:S.bf||{},bface:S.bface,ntr:S.ntr,ch:{x:CH.x,y:CH.y},xp:S.xp,lvl:S.lvl,t:Array.from(S.t),crops:S.crops,store:S.store||{},animals:S.animals||{},toolLv:S.toolLv||{plow:1},testMode:TEST_MODE?1:0,cam:S.cam,tool:S.tool}))}catch(e){}}
 function load(){try{const j=JSON.parse(localStorage.getItem('kebun_save'));if(j&&j.t&&j.t.length===N*N){j.t=Uint8Array.from(j.t);return j}}catch(e){}return null}
-S=load()||newGame();S.b=S.b||{};S.built=S.built||{};S.bf=S.bf||{};S.bface=S.bface||'sw';
+S=load()||newGame();S.b=S.b||{};S.built=S.built||{};S.bf=S.bf||{};S.bface=S.bface||'sw';S.store=S.store||{};S.animals=S.animals||{};S.toolLv=S.toolLv||{plow:1};
+if(typeof S.testMode!=='undefined'){TEST_MODE=!!S.testMode}
+if(TEST_MODE){if(S.coins<999999)S.coins=999999;if((S.gems||0)<9999)S.gems=9999;if(S.lvl<99)S.lvl=99;S.testMode=1}
 if(!S.ntr){for(let i=0;i<S.t.length;i++)if(S.t[i]===3)S.t[i]=0;S.ntr=1} // hapus pohon bawaan (sekali saja)
 S.ch=S.ch||{x:N/2,y:N/2};const CH={x:S.ch.x,y:S.ch.y,tx:null,ty:null,face:'front',moving:false};
 function mkImg(s){const i=new Image();i.src=s;return i}
 // Sprite sheet karakter (PNG/WebP transparan, frame berjajar). Tambah arah/idle baru dengan format yang sama.
 const CHAR={nw:{im:mkImg(ASET_KARAKTER.nw),n:30,fw:130,fh:309,fps:10},ne:{im:mkImg(ASET_KARAKTER.ne),n:30,fw:136,fh:316,fps:10},se:{im:mkImg(ASET_KARAKTER.se),n:30,fw:139,fh:328,fps:10},sw:{im:mkImg(ASET_KARAKTER.sw),n:30,fw:132,fh:320,fps:10},idle:{im:mkImg(ASET_KARAKTER.idle),n:30,fw:125,fh:320,fps:10},front:{im:mkImg(ASET_KARAKTER.front),n:16,fw:114,fh:320,fps:5.3},back:{im:mkImg(ASET_KARAKTER.back),n:16,fw:108,fh:320,fps:5.3}};
+const ANIMALS={ayam:{name:'Ayam',icon:'🐔',cost:100,product:'telur',productName:'Telur',time:60,sell:15,xp:8,img:'hewan/ayam.png',size:0.55},kambing:{name:'Kambing',icon:'🐐',cost:200,product:'susu_kambing',productName:'Susu Kambing',time:90,sell:30,xp:12,img:'hewan/kambing.png',size:0.85},sapi:{name:'Sapi',icon:'🐄',cost:300,product:'susu',productName:'Susu',time:120,sell:40,xp:15,img:'hewan/sapi.png',size:1.05}};
+const ANIMAL_PRODUCTS={telur:{name:'Telur',icon:'🥚',sell:15},susu:{name:'Susu',icon:'🥛',sell:40},susu_kambing:{name:'Susu Kambing',icon:'🥛',sell:30}};
+const ANIMAL_IMGS={};for(const k in ANIMALS)ANIMAL_IMGS[k]=mkImg(ANIMALS[k].img);
+const AYAM_GIFS={idle:mkImg(((window.HEWAN_GIFS||globalThis.HEWAN_GIFS)&& (window.HEWAN_GIFS||globalThis.HEWAN_GIFS).ayam_idle)||'hewan/ayam_idle.gif'),kiri:mkImg(((window.HEWAN_GIFS||globalThis.HEWAN_GIFS)&& (window.HEWAN_GIFS||globalThis.HEWAN_GIFS).ayam_kiri)||'hewan/ayam_kiri.gif'),kanan:mkImg(((window.HEWAN_GIFS||globalThis.HEWAN_GIFS)&& (window.HEWAN_GIFS||globalThis.HEWAN_GIFS).ayam_kanan)||'hewan/ayam_kanan.gif')};
+function ayamGifFor(a){if(a.state==='walk')return (a.dir||1)<0?AYAM_GIFS.kiri:AYAM_GIFS.kanan;return AYAM_GIFS.idle}
+function gifReady(im){return im&&im.complete&&im.naturalWidth>0}
+const CROP_IMGS={};for(const k in CROPS){if(CROPS[k].plant)CROP_IMGS[k]=mkImg(CROPS[k].plant)}
 if(S.cam.x===0&&S.cam.y===0){S.cam.x=innerWidth/2;S.cam.y=innerHeight/2-(N/2)*TH*S.cam.z}
 // ---------- canvases ----------
 const glc=document.getElementById('gl');
@@ -235,23 +269,29 @@ fillSelect();
 const BUILDINGS={
  hut:{name:'Gubuk',icon:'🏠',cost:50,color:'#c0392b',src:'bangunan/gubug.png',fp:3,ax:.5,ay:.65},
  // Rumah gambar (PNG di folder bangunan/): fp=ukuran petak (fp x fp), ax/ay=titik tengah lantai di gambar, once=hanya bisa dibangun 1x seumur game
- rumah:{name:'Rumah Kebun',icon:'🏡',cost:0,once:true,src:'bangunan/rumah_kebun.png',fp:4,ax:.5,ay:.77}
+ rumah:{name:'Rumah Kebun',icon:'🏡',cost:0,once:true,src:'bangunan/rumah_kebun.png',fp:4,ax:.5,ay:.77},
+ lumbung:{name:'Lumbung',icon:'📦',cost:150,once:true,src:'bangunan/lumbung.png',fp:4,ax:.5,ay:.75,storage:true},
+ gudang_alat:{name:'Gudang Alat',icon:'🧰',cost:120,once:true,src:'bangunan/gudang_alat.png',fp:3,ax:.5,ay:.78,toolShed:true}
 };
 for(const id in BUILDINGS){const b=BUILDINGS[id];if(b.src)b.im=mkImg(b.src)}
-for(const id in BUILDINGS){const b=BUILDINGS[id];TOOLS.push({id,label:b.icon+' '+b.name,sub:b.once?'Gratis · 1x':b.cost+'🪙'})}
+for(const id in BUILDINGS){const b=BUILDINGS[id];TOOLS.push({id,label:b.icon+' '+b.name,sub:TEST_MODE?'🧪 TES · Gratis':(b.once?'Gratis · 1x':b.cost+'🪙')})}
+for(const id in ANIMALS){const a=ANIMALS[id];TOOLS.push({id,label:a.icon+' '+a.name,sub:TEST_MODE?'🧪 TES · Gratis':a.cost+'🪙 · Hasil '+a.productName})}
 const ICONS={pan:ASET_UI.ic_pan,plow:ASET_UI.ic_plow,harvest:ASET_UI.ic_harvest,chop:ASET_UI.ic_chop,hammer:ASET_UI.ic_hammer};
-ICONS.build=ICONS.hammer;ICONS.path='texture/jalan_setapak.jpg';for(const id in BUILDINGS)if(BUILDINGS[id].src)ICONS[id]=BUILDINGS[id].src;
+ICONS.build=ICONS.hammer;ICONS.path='texture/jalan_setapak.jpg';for(const id in BUILDINGS)if(BUILDINGS[id].src)ICONS[id]=BUILDINGS[id].src;for(const id in CROPS)if(CROPS[id].img)ICONS[id]=CROPS[id].img;for(const id in ANIMALS)if(ANIMALS[id].img)ICONS[id]=ANIMALS[id].img;
 const CATALOG=[
  {name:'Alat',items:['pan','plow','harvest','chop','build','manage']},
- {name:'Tanaman',items:['wheat','corn','berry']},
- {name:'Buah',items:[]},
+ {name:'Tanaman',items:['wheat','corn']},
+ {name:'Buah',items:['berry']},
+ {name:'Hewan Ternak',items:['ayam','kambing','sapi']},
  {name:'Bangunan',items:Object.keys(BUILDINGS)},
  {name:'Pohon',items:[]},
  {name:'Hiasan',items:['path']}
 ];
 const shopEl=document.getElementById('shop'),tabsEl=document.getElementById('shopTabs'),gridEl=document.getElementById('shopGrid');
 let shopTab=0;
-function toolInfo(id){const t=TOOLS.find(x=>x.id===id)||TOOLS[0];const p=t.label.split(' ');return {ic:p[0],name:p.slice(1).join(' '),sub:t.sub||'',img:ICONS[t.id]}}
+function toolInfo(id){const t=TOOLS.find(x=>x.id===id)||TOOLS[0];const p=t.label.split(' ');let sub=t.sub||'';if(TEST_MODE&&(CROPS[id]||BUILDINGS[id]||id==='plow'||id==='path'))sub='🧪 TES · Gratis';return {ic:p[0],name:p.slice(1).join(' '),sub,img:ICONS[t.id]}}
+function updateTestBadge(){const el=document.getElementById('testBadge');if(el)el.style.display=TEST_MODE?'block':'none';const b=document.getElementById('testToggleBtn');if(b)b.textContent=TEST_MODE?'🧪 Matikan Mode Tes (kunci lagi)':'🧪 Nyalakan Mode Tes (buka semua)'}
+function toggleTestMode(){TEST_MODE=!TEST_MODE;if(TEST_MODE){S.coins=Math.max(S.coins,999999);S.gems=Math.max(S.gems||0,9999);S.lvl=Math.max(S.lvl,99);S.testMode=1;flash('🧪 Mode Tes ON - Semua terbuka!')}else{S.testMode=0;flash('Mode Tes OFF - harga & level aktif lagi')}save();hud();updateTestBadge();if(typeof renderShop==='function'&&shopEl.style.display==='block')renderShop()}
 function cardHtml(f){return (f.img?'<img class="icn" src="'+f.img+'">':'<span class="ic">'+f.ic+'</span>')+f.name+(f.sub?'<small>'+f.sub+'</small>':'')}
 function renderShop(){tabsEl.innerHTML='';
  CATALOG.forEach((c,i)=>{if(c.hidden&&i!==shopTab)return;const b=document.createElement('button');b.className='stab'+(i===shopTab?' on':'');b.innerHTML=(c.icon?'<img src="'+c.icon+'">':'')+c.name;b.onclick=()=>{shopTab=i;renderShop()};tabsEl.appendChild(b)});
@@ -259,7 +299,7 @@ function renderShop(){tabsEl.innerHTML='';
  gridEl.innerHTML='';const items=CATALOG[shopTab].items;
  if(!items.length){gridEl.className='empty';gridEl.textContent='Belum ada item di kelompok ini.';return}
  gridEl.className='';
- items.forEach(id=>{const d=document.createElement('div');d.className='tool'+(S.tool===id?' on':'');d.innerHTML=cardHtml(toolInfo(id));d.onclick=()=>{S.tool=id;if(id==='build'){shopTab=CATALOG.findIndex(c=>c.name==='Bangunan');renderShop();return}toggleShop()};gridEl.appendChild(d)})}
+ items.forEach(id=>{const d=document.createElement('div');d.className='tool'+(S.tool===id?' on':'');d.innerHTML=cardHtml(toolInfo(id));d.onclick=()=>{if(id==='build'){S.tool='hut';toggleShop();flash('Ketuk tanah kosong, lalu ✔ Bangun');return}S.tool=id;toggleShop()};gridEl.appendChild(d)})}
 function toggleShop(){const open=shopEl.style.display==='block';shopEl.style.display=open?'none':'block';if(!open)renderShop()}
 function refreshTools(){}
 refreshTools();
@@ -268,16 +308,16 @@ function hud(){document.getElementById('coins').textContent=S.coins.toLocaleStri
 function addXp(a){S.xp+=a;while(S.xp>=xpNeed(S.lvl)){S.xp-=xpNeed(S.lvl);S.lvl++;S.coins+=50;S.gems=(S.gems||0)+2;flash('Naik level '+S.lvl+'! +50🪙 +2💵')}hud()}
 let flashT='',flashU=0;function flash(m){flashT=m;flashU=performance.now()+2500}
 let MV=null,sellArm=0,PL=null,gOff={dx:0,dy:0};
-function canBuild(id,x,y){const b=BUILDINGS[id],fp=b.fp||1,o0=b.fp?-Math.floor((fp-1)/2):0;if(b.once&&S.built[id])return false;
+function canBuild(id,x,y){const b=BUILDINGS[id],fp=b.fp||1,o0=b.fp?-Math.floor((fp-1)/2):0;if(b.once&&S.built[id]&&!TEST_MODE)return false;
  for(let a=0;a<fp;a++)for(let c=0;c<fp;c++){const xx=x+o0+a,yy=y+o0+c;if(xx<0||yy<0||xx>=N||yy>=N)return false;const j=yy*N+xx;
   if(S.t[j]!==0||S.b[j]||S.crops[j])return false;if(Math.round(CH.x)===xx&&Math.round(CH.y)===yy)return false}return true}
 function ghostCovers(x,y){if(!PL||!BUILDINGS[S.tool])return false;const b=BUILDINGS[S.tool],fp=b.fp||1,o0=b.fp?-Math.floor((fp-1)/2):0;
  return x>=PL.x+o0&&x<PL.x+o0+fp&&y>=PL.y+o0&&y<PL.y+o0+fp}
 function setGhost(t){if(t.x<0||t.y<0||t.x>=N||t.y>=N)return;PL={x:t.x,y:t.y}}
 function plOK(){if(!PL)return;const id=S.tool,b=BUILDINGS[id];if(!b)return;
- if(b.once&&S.built[id]){flash('Sudah dibangun (hanya 1x)');return}
+ if(b.once&&S.built[id]&&!TEST_MODE){flash('Sudah dibangun (hanya 1x)');return}
  if(!canBuild(id,PL.x,PL.y)){flash('Tidak bisa dibangun di sini');return}
- if(S.coins<b.cost){flash('Koin kurang');return}
+ if(!TEST_MODE&&S.coins<b.cost){flash('Koin kurang');return}
  act(PL.x,PL.y);if(S.tool!==id||S.b[PL.y*N+PL.x]===id)PL=null}
 function plCancel(){PL=null}
 function bldCells(o){const bb=BUILDINGS[S.b[o]],fp=bb.fp||1,o0=-Math.floor((fp-1)/2),ox=o%N,oy=Math.floor(o/N),r=[];
@@ -292,7 +332,19 @@ function refund(bb){return Math.floor((bb.cost||0)*.5)}
 function showBar(){const el=document.getElementById('bldBar');if(!MV||!S.b[MV.o]||!BUILDINGS[S.b[MV.o]]){MV=null;el.style.display='none';return}
  const bb=BUILDINGS[S.b[MV.o]];document.getElementById('bldName').textContent=bb.name+(MV.mode==='move'?' · ketuk petak tujuan':'');
  document.getElementById('bldMoveBtn').textContent=MV.mode==='move'?'✕ Batal pindah':'✥ Pindah';
- document.getElementById('bldSell').textContent=(sellArm?'Yakin? ':'💰 Jual ')+'+'+refund(bb)+'🪙';el.style.display='flex'}
+ document.getElementById('bldSell').textContent=(sellArm?'Yakin? ':'💰 Jual ')+'+'+refund(bb)+'🪙';const sb=document.getElementById('bldStoreBtn');if(sb)sb.style.display=(S.b[MV.o]==='lumbung'?'block':'none');const tb=document.getElementById('bldToolBtn');if(tb)tb.style.display=(S.b[MV.o]==='gudang_alat'?'block':'none');el.style.display='flex'}
+function storeTotal(){let s=0;for(const k in (S.store||{})){const d=CROPS[k]||ANIMAL_PRODUCTS[k];if(d)s+=(S.store[k]||0)*d.sell}return s}
+function renderStore(){const list=document.getElementById('storeList');let html='';let has=false;const allStore={};for(const k in CROPS)allStore[k]=CROPS[k];for(const k in ANIMAL_PRODUCTS)allStore[k]=ANIMAL_PRODUCTS[k];for(const k in allStore){const n=(S.store&&S.store[k])||0;if(!n)continue;has=true;const d=allStore[k];html+='<div class="storeRow">'+(d.img?'<img src="'+d.img+'">':'<span>'+d.icon+'</span>')+'<b>'+d.name+'</b><span>x'+n+'</span><span>'+(n*d.sell)+'🪙</span><button onclick="storeSellOne(\''+k+'\')">Jual</button></div>'}list.innerHTML=has?html:'<div style="font-size:13px;opacity:.8">Lumbung masih kosong. Panen dulu, hasil panen akan masuk ke sini.</div>';document.getElementById('storeTotal').textContent='Total nilai: '+storeTotal()+'🪙  ·  Isi: '+Object.values(S.store||{}).reduce((a,b)=>a+b,0)+' item'}
+function openStore(){if(!S.built||!S.built.lumbung){flash('Bangun Lumbung dulu di toko Bangunan');return}renderStore();document.getElementById('storePanel').style.display='block'}
+function closeStore(){document.getElementById('storePanel').style.display='none'}
+function storeSellOne(k){const n=(S.store&&S.store[k])||0;if(!n)return;const d=CROPS[k]||ANIMAL_PRODUCTS[k];if(!d)return;S.store[k]=n-1;if(S.store[k]<=0)delete S.store[k];S.coins+=d.sell;addXp(1);hud();save();renderStore();flash(d.name+' terjual +'+d.sell+'🪙')}
+function storeSellAll(){const total=storeTotal();if(!total){flash('Lumbung kosong');return}const count=Object.values(S.store||{}).reduce((a,b)=>a+b,0);S.store={};S.coins+=total;addXp(count);hud();save();renderStore();flash('Terjual '+count+' item +'+total+'🪙')}
+function toolShedList(){return ['pan','plow','harvest','chop','build','manage','path']}
+function renderToolShed(){const list=document.getElementById('toolList');let html='';const lv=(S.toolLv&&S.toolLv.plow)||1;toolShedList().forEach(id=>{const f=toolInfo(id);const active=S.tool===id;let extra='';let btn='<button class="'+(active?'onBtn':'')+'" onclick="useToolFromShed(\''+id+'\')">'+(active?'✔ Aktif':'Pakai')+'</button>';if(id==='plow'){extra='<span>Lv.'+lv+(lv>=3?' (MAX)':'')+'</span>';if(lv<3){const cost=50*lv;btn+='<button class="upBtn" onclick="upgradeTool(\'plow\')">⬆ Upgrade '+(TEST_MODE?'Gratis':cost+'🪙')+'</button>'}}html+='<div class="toolRow">'+(f.img?'<img src="'+f.img+'">':'<span>'+f.ic+'</span>')+'<b>'+f.name+'</b>'+extra+'<div class="tbtn">'+btn+'</div></div>'});list.innerHTML=html;document.getElementById('toolTotal').textContent='Alat tersimpan: '+toolShedList().length+' · Bajak Lv.'+lv+' ('+(lv===1?'1 petak':lv===2?'bentuk +':'3x3')+')'}
+function openToolShed(){if(!S.built||!S.built.gudang_alat){flash('Bangun Gudang Alat dulu di toko Bangunan');return}renderToolShed();document.getElementById('toolPanel').style.display='block'}
+function closeToolShed(){document.getElementById('toolPanel').style.display='none'}
+function useToolFromShed(id){S.tool=id;hud();save();renderToolShed();flash(toolInfo(id).name+' dipakai 🧰')}
+function upgradeTool(id){if(id!=='plow')return;const cur=(S.toolLv&&S.toolLv.plow)||1;if(cur>=3){flash('Bajak sudah MAX');return}const cost=50*cur;if(!TEST_MODE&&S.coins<cost){flash('Koin kurang');return}if(!TEST_MODE)S.coins-=cost;S.toolLv=S.toolLv||{plow:1};S.toolLv.plow=cur+1;hud();save();renderToolShed();flash('Bajak naik ke Lv.'+S.toolLv.plow+'! 🎉')}
 function manageTap(x,y){sellArm=0;
  if(MV&&MV.mode==='move'){if(canPlace(MV.o,x,y)){MV.o=moveBld(MV.o,x,y);MV.mode='select';flash('Bangunan dipindah ✔');hud()}else flash('Tidak muat di sini');showBar();return}
  const o=findBld(x,y);MV=o===null?null:{o,mode:'select'};showBar()}
@@ -307,7 +359,7 @@ function findBld(x,y){const j=y*N+x,v=S.b[j];if(v&&v!=='_'&&BUILDINGS[v])return 
   if(bb&&bb.fp){const o0=-Math.floor((bb.fp-1)/2);if(a>=o0&&a<o0+bb.fp&&c>=o0&&c<o0+bb.fp)return k}}return null}
 function updRot(){if(MV&&S.tool!=='manage'){MV=null;sellArm=0;showBar()}
  if(PL&&!BUILDINGS[S.tool])PL=null;{const pb=document.getElementById('plBar'),pd=PL?'flex':'none';if(pb.style.display!==pd)pb.style.display=pd;
-  if(PL){const bb=BUILDINGS[S.tool],t=bb.name+' · '+(bb.cost?bb.cost+'🪙':'Gratis'),n=document.getElementById('plName');if(n.textContent!==t)n.textContent=t}}const el=document.getElementById('rotBtn'),show=S.tool==='build'||!!BUILDINGS[S.tool],d=show?'block':'none';if(el.style.display!==d)el.style.display=d;
+  if(PL){const bb=BUILDINGS[S.tool],t=bb.name+' · '+(TEST_MODE?'🧪 TES · Gratis':(bb.cost?bb.cost+'🪙':'Gratis')),n=document.getElementById('plName');if(n.textContent!==t)n.textContent=t}}const el=document.getElementById('rotBtn'),show=S.tool==='build'||!!BUILDINGS[S.tool],d=show?'block':'none';if(el.style.display!==d)el.style.display=d;
  if(show){const t='🔄 Hadap: '+(S.bface==='se'?'Tenggara ↘':'Barat Daya ↙');if(el.textContent!==t)el.textContent=t}}
 function rotFace(){S.bface=S.bface==='se'?'sw':'se';updRot()}
 // ---------- game actions ----------
@@ -315,23 +367,26 @@ function now(){return Date.now()/1000}
 function act(x,y){
  if(x<0||y<0||x>=N||y>=N)return;const i=y*N+x,t=S.t[i],tool=S.tool;
  if(tool==='manage'){manageTap(x,y);return}
- if(tool==='build'||BUILDINGS[tool]){const o=findBld(x,y);if(o!==null){S.bf[o]=(S.bf[o]||'sw')==='sw'?'se':'sw';flash('Bangunan menghadap '+(S.bf[o]==='se'?'Tenggara ↘':'Barat Daya ↙'));hud();return}}
- if(tool==='plow'){if(t===0&&!S.b[i]&&S.coins>=2){S.t[i]=1;S.coins-=2}}
- else if(CROPS[tool]){const c=CROPS[tool];if(t===1&&!S.crops[i]&&S.coins>=c.cost&&S.lvl>=(tool==='berry'?3:tool==='corn'?2:1)){S.coins-=c.cost;S.crops[i]={k:tool,at:now()}}
-  else if(t===1&&!S.crops[i]&&S.lvl<(tool==='berry'?3:2)&&tool!=='wheat')flash('Butuh level '+(tool==='berry'?3:2));else if(t===1&&!S.crops[i]&&S.coins<c.cost)flash('Koin kurang')}
- else if(tool==='harvest'){const c=S.crops[i];if(c){const d=CROPS[c.k];if(now()-c.at>=d.time){S.coins+=d.sell;delete S.crops[i];addXp(d.xp);pops.push({x,y,t:performance.now(),txt:'+'+d.sell})}}
+ if(tool==='build'){const o=findBld(x,y);if(o!==null){S.bf[o]=(S.bf[o]||'sw')==='sw'?'se':'sw';flash('Bangunan menghadap '+(S.bf[o]==='se'?'Tenggara ↘':'Barat Daya ↙'));hud();return}}
+ if(tool==='plow'){const lv=(S.toolLv&&S.toolLv.plow)||1;const cells=lv===1?[[0,0]]:lv===2?[[0,0],[1,0],[-1,0],[0,1],[0,-1]]:[[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];let did=false;cells.forEach(off=>{const xx=x+off[0],yy=y+off[1];if(xx<0||yy<0||xx>=N||yy>=N)return;const j=yy*N+xx;if(S.t[j]===0&&!S.b[j]&&(TEST_MODE||S.coins>=2)){S.t[j]=1;did=true}});if(did&&!TEST_MODE)S.coins-=2}
+ else if(ANIMALS[tool]){const a=ANIMALS[tool];if(t===0&&!S.b[i]&&!S.crops[i]&&!S.animals[i]){if(TEST_MODE||S.coins>=a.cost){if(!TEST_MODE)S.coins-=a.cost;S.animals[i]={k:tool,at:now(),px:x,py:y,tx:x,ty:y,lastMove:now(),state:'idle',dir:1};flash(a.name+' ditambahkan 🐾')}else flash('Koin kurang')}else if(S.animals[i])flash('Sudah ada hewan di sini');else if(t!==0)flash('Hewan butuh rumput kosong')}
+  else if(CROPS[tool]){const c=CROPS[tool];if(t===1&&!S.crops[i]&&(TEST_MODE||S.coins>=c.cost)){if(!TEST_MODE)S.coins-=c.cost;S.crops[i]={k:tool,at:now()}}
+  else if(t===1&&!S.crops[i]&&!TEST_MODE&&S.lvl<(tool==='berry'?3:2)&&tool!=='wheat')flash('Butuh level '+(tool==='berry'?3:2));else if(t===1&&!S.crops[i]&&!TEST_MODE&&S.coins<c.cost)flash('Koin kurang')}
+ else if(tool==='harvest'){const an=S.animals[i];if(an){const ad=ANIMALS[an.k];const need=TEST_MODE?5:ad.time;if(now()-an.at>=need){if(S.built&&S.built.lumbung){S.store=S.store||{};S.store[ad.product]=(S.store[ad.product]||0)+1;an.at=now();addXp(ad.xp);pops.push({x,y,t:performance.now(),txt:'+1 '+ad.productName});flash(ad.productName+' masuk Lumbung 📦')}else{S.coins+=ad.sell;an.at=now();addXp(ad.xp);pops.push({x,y,t:performance.now(),txt:'+'+ad.sell})}hud();save();return}else{flash(ad.name+' belum siap · '+(need-Math.floor(now()-an.at))+'dtk lagi');return}}
+  const c=S.crops[i];if(c){const d=CROPS[c.k];if(TEST_MODE||now()-c.at>=d.time){if(S.built&&S.built.lumbung){S.store=S.store||{};S.store[c.k]=(S.store[c.k]||0)+1;delete S.crops[i];addXp(d.xp);pops.push({x,y,t:performance.now(),txt:'+1 📦'});flash(d.name+' masuk Lumbung 📦')}else{S.coins+=d.sell;delete S.crops[i];addXp(d.xp);pops.push({x,y,t:performance.now(),txt:'+'+d.sell})}}}
   else if(t===1||t===4){S.t[i]=0}}
- else if(tool==='path'){if(t===0&&!S.b[i]&&!S.crops[i]){if(S.coins>=1){S.t[i]=4;S.coins-=1}else flash('Koin kurang')}}
- else if(tool==='chop'){if(t===3){S.t[i]=0;S.coins+=3;pops.push({x,y,t:performance.now(),txt:'+3'})}}
+ else if(tool==='path'){if(t===0&&!S.b[i]&&!S.crops[i]){if(TEST_MODE||S.coins>=1){S.t[i]=4;if(!TEST_MODE)S.coins-=1}else flash('Koin kurang')}}
+ else if(tool==='chop'){if(S.animals[i]){const ad=ANIMALS[S.animals[i].k];delete S.animals[i];S.coins+=Math.floor(ad.cost/2);flash(ad.name+' dijual +'+Math.floor(ad.cost/2)+'🪙')}else if(t===3){S.t[i]=0;S.coins+=3;pops.push({x,y,t:performance.now(),txt:'+3'})}}
  else if(BUILDINGS[tool]&&BUILDINGS[tool].fp){const b=BUILDINGS[tool],o0=-Math.floor((b.fp-1)/2),cells=[];let ok=true;
-  if(b.once&&S.built[tool]){flash('Sudah dibangun (hanya 1x)');hud();return}
+  if(b.once&&S.built[tool]&&!TEST_MODE){flash('Sudah dibangun (hanya 1x)');hud();return}
   for(let a=o0;a<o0+b.fp;a++)for(let c=o0;c<o0+b.fp;c++){const xx=x+a,yy=y+c;if(xx<0||yy<0||xx>=N||yy>=N){ok=false;continue}const j=yy*N+xx;if(S.t[j]!==0||S.b[j]||S.crops[j])ok=false;if(Math.round(CH.x)===xx&&Math.round(CH.y)===yy){flash('Karakter menghalangi, geser dulu');hud();return}cells.push(j)}
   if(!ok)flash('Butuh lahan rumput kosong '+b.fp+'x'+b.fp);
-  else if(S.coins<b.cost)flash('Koin kurang');
-  else{S.coins-=b.cost;cells.forEach(j=>S.b[j]='_');S.b[i]=tool;S.bf[i]=S.bface;S.built[tool]=1;S.tool='pan';flash(b.name+' berdiri! 🏡')}}
- else if(BUILDINGS[tool]){const b=BUILDINGS[tool];if(t===0&&!S.b[i]){if(S.coins>=b.cost){S.coins-=b.cost;S.b[i]=tool;S.bf[i]=S.bface;pops.push({x,y,t:performance.now(),txt:'-'+b.cost})}else flash('Koin kurang')}else flash('Tidak bisa dibangun di sini')}
+  else if(!TEST_MODE&&S.coins<b.cost)flash('Koin kurang');
+  else{if(!TEST_MODE)S.coins-=b.cost;cells.forEach(j=>S.b[j]='_');S.b[i]=tool;S.bf[i]=S.bface;S.built[tool]=1;S.tool='pan';flash(b.name+' berdiri! 🏡')}}
+ else if(BUILDINGS[tool]){const b=BUILDINGS[tool];if(t===0&&!S.b[i]){if(TEST_MODE||S.coins>=b.cost){if(!TEST_MODE)S.coins-=b.cost;S.b[i]=tool;S.bf[i]=S.bface;pops.push({x,y,t:performance.now(),txt:'-'+b.cost})}else flash('Koin kurang')}else flash('Tidak bisa dibangun di sini')}
  hud();
 }
+updateTestBadge();
 const pops=[];
 function sellAll(){let n=0,sum=0;for(const i in S.crops){const c=S.crops[i],d=CROPS[c.k];if(now()-c.at>=d.time){sum+=d.sell;n++;addXp(d.xp);pops.push({x:i%N,y:Math.floor(i/N),t:performance.now(),txt:'+'+d.sell});delete S.crops[i]}}S.coins+=sum;hud();flash(n?'Terjual '+n+' panen +'+sum+'🪙':'Belum ada yang siap panen')}
 // ---------- input ----------
@@ -342,16 +397,17 @@ glc.addEventListener('contextmenu',e=>e.preventDefault());
 glc.addEventListener('pointerdown',e=>{glc.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX*DPR,y:e.clientY*DPR});
  if(pointers.size===2){const [a,b]=[...pointers.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);zoom0=cam.z;mode='pinch';tap=null;return}
  mode=(e.button===2||e.button===1||S.tool==='pan')?'pan':'tool';tap={x:e.clientX,y:e.clientY,ok:S.tool==='pan'&&e.button===0};
- if(mode==='tool'&&BUILDINGS[S.tool]){const t=toTile(e.clientX*DPR,e.clientY*DPR);if(PL&&ghostCovers(t.x,t.y)){mode='gmove';gOff={dx:PL.x-t.x,dy:PL.y-t.y}}else{mode='pan';tap.ok=true;tap.place=true}}
+ if(mode==='tool'&&BUILDINGS[S.tool]){const t=toTile(e.clientX*DPR,e.clientY*DPR);if(PL&&ghostCovers(t.x,t.y)){mode='gmove';gOff={dx:PL.x-t.x,dy:PL.y-t.y}}else{tap.ok=true;tap.place=true;tap.sx=e.clientX;tap.sy=e.clientY}}
  if(mode==='tool'){const t=toTile(e.clientX*DPR,e.clientY*DPR);last=t;act(t.x,t.y);if(S.tool!=='manage')walkTo(t)}});
 glc.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId),sx=e.clientX*DPR,sy=e.clientY*DPR;
  hover=toTile(sx,sy);if(!p)return;
  if(mode==='pinch'&&pointers.size===2){p.x=sx;p.y=sy;const [a,b]=[...pointers.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);setZoom(zoom0*d/pinch0,(a.x+b.x)/2,(a.y+b.y)/2);return}
  if(mode==='pan'){cam.x+=sx-p.x;cam.y+=sy-p.y}
  else if(mode==='gmove'){const t=toTile(sx,sy);setGhost({x:t.x+gOff.dx,y:t.y+gOff.dy})}
- else if(mode==='tool'&&S.tool!=='manage'){const t=toTile(sx,sy);if(t.x!==last.x||t.y!==last.y){last=t;act(t.x,t.y)}}
+ else if(mode==='tool'&&S.tool!=='manage'&&!BUILDINGS[S.tool]){const t=toTile(sx,sy);if(t.x!==last.x||t.y!==last.y){last=t;act(t.x,t.y)}}
+  else if(mode==='tool'&&BUILDINGS[S.tool]&&tap&&tap.place){if(Math.hypot(e.clientX-tap.sx,e.clientY-tap.sy)>12){mode='pan';tap.place=false}}
  p.x=sx;p.y=sy});
-function up(e){if(tap&&tap.ok&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<8){const t=toTile(e.clientX*DPR,e.clientY*DPR);if(tap.place)setGhost(t);else walkTo(t)}tap=null;pointers.delete(e.pointerId);if(pointers.size<2&&mode==='pinch')mode=null;if(pointers.size===0)mode=null}
+function up(e){if(tap&&tap.ok&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<16){const t=toTile(e.clientX*DPR,e.clientY*DPR);if(tap.place)setGhost(t);else walkTo(t)}tap=null;pointers.delete(e.pointerId);if(pointers.size<2&&mode==='pinch')mode=null;if(pointers.size===0)mode=null}
 glc.addEventListener('pointerup',up);glc.addEventListener('pointercancel',up);
 function setZoom(z,sx,sy){z=Math.max(.4,Math.min(3,z));const k=z/cam.z;cam.x=sx-(sx-cam.x)*k;cam.y=sy-(sy-cam.y)*k;cam.z=z}
 glc.addEventListener('wheel',e=>{e.preventDefault();setZoom(cam.z*(e.deltaY<0?1.1:1/1.1),e.clientX*DPR,e.clientY*DPR)},{passive:false});
@@ -398,9 +454,13 @@ function drawTree(cx,cy,z,x,y){const r=hash(x,y);const s=z*TREE_SCALE*(0.9+r*.35
  g.fillStyle='rgba(210,255,150,.55)';g.beginPath();g.ellipse(cx-3*s,cy-34*s,6*s,4*s,-.4,0,7);g.fill();
  g.fillStyle='rgba(0,50,10,.18)';g.beginPath();g.ellipse(cx+5*s,cy-20*s,8*s,4*s,0,0,7);g.fill();
  if(pal){const f=[[-9,-26],[3,-22],[8,-29],[-3,-31],[-8,-19]];for(const q of f){g.fillStyle=pal[0];g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=.6*s;g.beginPath();g.arc(cx+q[0]*s,cy+q[1]*s,2.3*s,0,7);g.fill();g.stroke();g.fillStyle=pal[1];g.beginPath();g.arc(cx+q[0]*s-.6*s,cy+q[1]*s-.7*s,.8*s,0,7);g.fill()}}}
+function updateAnimals(tms){for(const key in (S.animals||{})){const a=S.animals[key];if(!a)continue;if(a.px===undefined){const ix=parseInt(key)%N, iy=Math.floor(parseInt(key)/N);a.px=ix;a.py=iy;a.tx=ix;a.ty=iy;a.lastMove=now();a.state='idle';a.dir=1}const isAyam=a.k==='ayam';const idleTime=isAyam?2500:5000;const speed=isAyam?0.0012:0.0006;const radius=isAyam?1.4:0.35;if(now()-(a.lastMove||0)>idleTime){const baseX=parseInt(key)%N, baseY=Math.floor(parseInt(key)/N);const nx=baseX+(Math.random()*2-1)*radius;const ny=baseY+(Math.random()*2-1)*radius;a.tx=Math.max(0,Math.min(N-1,nx));a.ty=Math.max(0,Math.min(N-1,ny));a.lastMove=now();a.state=Math.random()<0.7?'walk':'idle';a.dir=a.tx>=a.px?1:-1}if(a.state==='walk'){a.px+=(a.tx-a.px)*0.03;a.py+=(a.ty-a.py)*0.03;if(Math.abs(a.tx-a.px)<0.05&&Math.abs(a.ty-a.py)<0.05)a.state='idle'}}}
+function drawAnimal(cx,cy,z,a,tms){const d=ANIMALS[a.k];if(!d)return;const isAyamGif=a.k==='ayam'&&gifReady(ayamGifFor(a));const im=isAyamGif?ayamGifFor(a):ANIMAL_IMGS[a.k];const need=TEST_MODE?5:d.time;const p=Math.min(1,(now()-a.at)/need);const ready=p>=1;const isAyam=a.k==='ayam';const isWalk=a.state==='walk';let bob=0,peck=0,tailWag=0;if(!isAyamGif){if(isAyam){if(isWalk){bob=Math.abs(Math.sin(tms/120+cx*.05))*3*z}else{const cycle=(tms/500)%2;peck=cycle<1?Math.sin(cycle*Math.PI)*6*z:0}}else{tailWag=Math.sin(tms/250+cx*.03)*3*z;peck=Math.sin(tms/600)*1.5*z}}const w=52*z*d.size;const h=im&&im.naturalHeight?w*im.naturalHeight/im.naturalWidth:w;const flip=!isAyamGif&&(a.dir||1)<0;softShadow(cx,cy+3*z,14*z*d.size,5*z*d.size,.3);if(im&&texOK(im)){g.save();if(flip){g.translate(cx,0);g.scale(-1,1);g.drawImage(im,-w/2,cy-h*.92+bob+peck,w,h)}else{g.drawImage(im,cx-w/2,cy-h*.92+bob+peck,w,h)}g.restore();if(!isAyam){g.fillStyle='#fff';g.beginPath();g.arc(cx+(flip?-1:1)*w*0.35,cy-h*0.35+tailWag,2.2*z,0,7);g.fill()}}else{g.font=(28*z*d.size)+'px serif';g.textAlign='center';g.fillText(d.icon,cx,cy+bob)}if(ready){g.font='bold '+(16*z)+'px system-ui';g.textAlign='center';g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=3*z;const yy=cy-h-8*z+bob;g.strokeText('❗',cx,yy);g.fillText('❗',cx,yy)}else{g.fillStyle='rgba(0,0,0,.55)';g.fillRect(cx-16*z,cy-h-6*z,32*z,5*z);g.fillStyle='#ffd43b';g.fillRect(cx-16*z,cy-h-6*z,32*z*p,5*z)}}
 function drawCrop(cx,cy,z,c,tms){z*=TK;const d=CROPS[c.k];const p=Math.min(1,(now()-c.at)/d.time);const ripe=p>=1;
+ const berryIm=(c.k==='berry'&&typeof CROP_IMGS!=='undefined')?CROP_IMGS.berry:null;const useBerryImg=berryIm&&texOK(berryIm);
+ if(useBerryImg){const sc=.35+.65*p,w=42*z*sc,h=w*berryIm.naturalHeight/berryIm.naturalWidth;softShadow(cx,cy+3*z,13*z*sc,5*z*sc,.3);g.drawImage(berryIm,cx-w/2,cy-h*.92,w,h)}
  const pts=[[-9,0],[9,0],[0,-5],[0,5],[-18,0],[18,0],[-9,-5],[9,5]];
- for(const [ox,oy] of pts){const px=cx+ox*z,py=cy+oy*z+3*z;const h=(3+p*14)*z;
+ if(!useBerryImg)for(const [ox,oy] of pts){const px=cx+ox*z,py=cy+oy*z+3*z;const h=(3+p*14)*z;
   if(c.k==='wheat'){g.strokeStyle=ripe?'#e8c53a':'#7fc241';g.lineWidth=2.2*z;g.beginPath();g.moveTo(px,py);g.lineTo(px+Math.sin(tms/500+ox)*1.5*z,py-h);g.stroke();
    if(ripe){g.fillStyle='#f2d04a';g.beginPath();g.ellipse(px+Math.sin(tms/500+ox)*1.5*z,py-h-2*z,2*z,4*z,0,0,7);g.fill()}}
   else if(c.k==='corn'){g.strokeStyle='#4c9a2a';g.lineWidth=3*z;g.beginPath();g.moveTo(px,py);g.lineTo(px,py-h*1.3);g.stroke();
@@ -422,7 +482,7 @@ const NEUT={nw:[6,15,22],ne:[5,13,19,27],back:[3,7,11,14,15]}; // frame 'kaki ra
 function stepFrame(A,tms,idle,up){const dt=Math.min(.05,(tms-(CH.ft||tms))/1000);CH.ft=tms;let fr=CH.fr||0;
  if(CH.moving||idle)fr+=dt*A.fps;else if(up&&!NEUT[CH.face].includes(Math.floor(fr)%A.n))fr+=dt*A.fps;
  fr%=A.n;CH.fr=fr;return Math.floor(fr)}
-function drawChar(tms){const up=CH.face==='nw'||CH.face==='ne'||CH.face==='back',idle=!CH.moving&&!up&&CHAR.idle.im.complete&&CHAR.idle.im.naturalWidth,A=idle?CHAR.idle:CHAR[CH.face],im=A.im;if(!im.complete||!im.naturalWidth)return;
+function drawChar(tms){const up=false,idle=!CH.moving&&CHAR.idle.im.complete&&CHAR.idle.im.naturalWidth,A=idle?CHAR.idle:CHAR[CH.face],im=A.im;if(!im.complete||!im.naturalWidth)return;
  const z=cam.z,hw=TW/2*z,hh=TH/2*z,px=(CH.x-CH.y)*hw+cam.x,py=(CH.x+CH.y)*hh+cam.y+hh*.3;
  const h=CHAR_H*CHAR_SCALE*z*A.fh/320,w=h*A.fw/A.fh,f=stepFrame(A,tms,idle,up);
  softShadow(px+w*.08,py,w*.42,w*.13,.4);
@@ -447,6 +507,7 @@ function drawBig(h,z,hh){const b=h.b,im=b.im;if(!texOK(im)){if(im.complete)drawB
  softShadow(gx+dw*.04,gy+dh*.04,dw*.55,dh*.2,.28);
  if(h.fl){g.save();g.translate(gx,0);g.scale(-1,1);g.drawImage(im,-b.ax*dw,gy-b.ay*dh,dw,dh);g.restore()}else g.drawImage(im,gx-b.ax*dw,gy-b.ay*dh,dw,dh)}
 function render(tms){
+ if(typeof updateAnimals==='function')updateAnimals(tms);
  g.clearRect(0,0,W,H);g.fillStyle='#2b7a3a';g.fillRect(0,0,W,H);
  const z=cam.z,hw=TW/2*z,hh=TH/2*z;if(!tilesG)bakeTiles();if(!tilesG)updTex(z);
  const cxT=Math.round(CH.x),cyT=Math.round(CH.y);
@@ -469,6 +530,7 @@ function render(tms){
   if(!tilesG&&t===0&&hash(x*5,y*11)<.2){g.strokeStyle='#3c8a22';g.lineWidth=1.5*z;const bx=cx+(hash(y,x*2)-.5)*hw,by=cy+(hash(x*2,y)-.5)*hh;g.beginPath();g.moveTo(bx-3*z,by);g.lineTo(bx-4*z,by-5*z);g.moveTo(bx,by);g.lineTo(bx,by-7*z);g.moveTo(bx+3*z,by);g.lineTo(bx+4*z,by-5*z);g.stroke()}
   if(t===3)drawTree(cx,cy,z,x,y);
   const cr=S.crops[i];if(cr)drawCrop(cx,cy,z,cr,tms);
+  const an2=S.animals&&S.animals[i];if(an2){const wx=(an2.px!==undefined?an2.px:x),wy=(an2.py!==undefined?an2.py:y);const wcx=(wx-wy)*hw+cam.x,wcy=(wx+wy)*hh+cam.y;drawAnimal(wcx,wcy,z,an2,tms);}
   const bd=S.b[i];if(bd&&BUILDINGS[bd]){if(BUILDINGS[bd].im){bigs.push({x,y,cx,cy,b:BUILDINGS[bd],fl:(S.bf[i]||'sw')!==(BUILDINGS[bd].faceDef||'sw'),hs:x+y+(BUILDINGS[bd].fp%2===0?1:0)});hasBig=true}else{const fl=(S.bf[i]||'sw')!==(BUILDINGS[bd].faceDef||'sw');if(fl){g.save();g.translate(cx,0);g.scale(-1,1);drawBuilding(0,cy,z,BUILDINGS[bd]);g.restore()}else drawBuilding(cx,cy,z,BUILDINGS[bd])}}
   if(x===cxT&&y===cyT){if(S.built&&Object.keys(S.built).length)charLate=true;else drawChar(tms)}
  }
@@ -477,12 +539,13 @@ function render(tms){
   if(charLate&&!dr)drawChar(tms)}
  if(hover.x>=0&&hover.y>=0&&hover.x<N&&hover.y<N&&S.tool!=='pan'){const cx=(hover.x-hover.y)*hw+cam.x,cy=(hover.x+hover.y)*hh+cam.y;
   g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=2*z;g.beginPath();g.moveTo(cx,cy-hh);g.lineTo(cx+hw,cy);g.lineTo(cx,cy+hh);g.lineTo(cx-hw,cy);g.closePath();g.stroke()}
- if(PL&&BUILDINGS[S.tool]){const gb=BUILDINGS[S.tool],gfp=gb.fp||1,go=gb.fp?-Math.floor((gfp-1)/2):0,gok=canBuild(S.tool,PL.x,PL.y)&&S.coins>=gb.cost;
+ if(PL&&BUILDINGS[S.tool]){const gb=BUILDINGS[S.tool],gfp=gb.fp||1,go=gb.fp?-Math.floor((gfp-1)/2):0,gok=canBuild(S.tool,PL.x,PL.y)&&(TEST_MODE||S.coins>=gb.cost);
   const gcx=(PL.x-PL.y)*hw+cam.x,gcy=(PL.x+PL.y)*hh+cam.y;
   for(let ia=0;ia<gfp;ia++)for(let ic=0;ic<gfp;ic++){const tx=PL.x+go+ia,ty=PL.y+go+ic;diamond((tx-ty)*hw+cam.x,(tx+ty)*hh+cam.y,hw,hh,gok?'rgba(110,255,110,.38)':'rgba(255,80,80,.42)')}
   g.globalAlpha=.6;if(gb.im)drawBig({cx:gcx,cy:gcy,b:gb,fl:(S.bface||'sw')!==(gb.faceDef||'sw')},z,hh);else drawBuilding(gcx,gcy,z,gb);g.globalAlpha=1}
  else if(hover.x>=0&&hover.y>=0&&hover.x<N&&hover.y<N&&S.tool!=='pan'&&S.tool!=='manage'){const hi=hover.y*N+hover.x,ht=S.t[hi],tl=S.tool,hx=(hover.x-hover.y)*hw+cam.x,hy=(hover.x+hover.y)*hh+cam.y;g.globalAlpha=.55;
-  if(CROPS[tl]&&ht===1&&!S.crops[hi])drawCrop(hx,hy,z,{k:tl,at:now()-CROPS[tl].time*.6},tms);
+  if(ANIMALS[tl]&&ht===0&&!S.animals[hi])drawAnimal(hx,hy,z,{k:tl,at:now()-10},tms);
+  else if(CROPS[tl]&&ht===1&&!S.crops[hi])drawCrop(hx,hy,z,{k:tl,at:now()-CROPS[tl].time*.6},tms);
   else if(tl==='plow'&&ht===0&&!S.b[hi]){if(tileS)putTile(tileS,hx,hy,z)}
   else if(tl==='path'&&ht===0&&!S.b[hi]&&!S.crops[hi]){bakePath();if(tilesP)putTile(tilesP[0],hx,hy,z)}
   g.globalAlpha=1}
