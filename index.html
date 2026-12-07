@@ -189,7 +189,66 @@ const ANIMALS={ayam:{name:'Ayam',icon:'🐔',cost:100,product:'telur',productNam
 const ANIMAL_PRODUCTS={telur:{name:'Telur',icon:'🥚',sell:15},susu:{name:'Susu',icon:'🥛',sell:40},susu_kambing:{name:'Susu Kambing',icon:'🥛',sell:30}};
 const ANIMAL_IMGS={};for(const k in ANIMALS)ANIMAL_IMGS[k]=mkImg(ANIMALS[k].img);
 const AYAM_GIFS={idle:mkImg(((window.HEWAN_GIFS||globalThis.HEWAN_GIFS)&& (window.HEWAN_GIFS||globalThis.HEWAN_GIFS).ayam_idle)||'hewan/ayam_idle.gif'),kiri:mkImg(((window.HEWAN_GIFS||globalThis.HEWAN_GIFS)&& (window.HEWAN_GIFS||globalThis.HEWAN_GIFS).ayam_kiri)||'hewan/ayam_kiri.gif'),kanan:mkImg(((window.HEWAN_GIFS||globalThis.HEWAN_GIFS)&& (window.HEWAN_GIFS||globalThis.HEWAN_GIFS).ayam_kanan)||'hewan/ayam_kanan.gif')};const SAPI_GIFS={idle:mkImg(((window.HEWAN_GIFS||globalThis.HEWAN_GIFS)&&(window.HEWAN_GIFS||globalThis.HEWAN_GIFS).sapi_idle)||'hewan/sapi_idle.gif'),kiri:mkImg(((window.HEWAN_GIFS||globalThis.HEWAN_GIFS)&&(window.HEWAN_GIFS||globalThis.HEWAN_GIFS).sapi_kiri)||'hewan/sapi_kiri.gif'),kanan:mkImg(((window.HEWAN_GIFS||globalThis.HEWAN_GIFS)&&(window.HEWAN_GIFS||globalThis.HEWAN_GIFS).sapi_kanan)||'hewan/sapi_kanan.gif')};
-function ayamGifFor(a){if(a.state==='walk')return (a.dir||1)<0?AYAM_GIFS.kiri:AYAM_GIFS.kanan;return AYAM_GIFS.idle}function sapiGifFor(a){if(a.state==='walk')return (a.dir||1)<0?SAPI_GIFS.kiri:SAPI_GIFS.kanan;return SAPI_GIFS.idle}function hewanGifFor(a){if(a.k==='ayam')return ayamGifFor(a);if(a.k==='sapi')return sapiGifFor(a);return null}
+function ayamGifStatic(a){if(a.state==='walk')return (a.dir||1)<0?AYAM_GIFS.kiri:AYAM_GIFS.kanan;return AYAM_GIFS.idle}function sapiGifStatic(a){if(a.state==='walk')return (a.dir||1)<0?SAPI_GIFS.kiri:SAPI_GIFS.kanan;return SAPI_GIFS.idle}function hewanGifFor(a){if(a.k==='ayam')return ayamGifFor(a);if(a.k==='sapi')return sapiGifFor(a);return null}
+// ---------- GIF hewan: dekode frame sendiri (drawImage(GIF) di canvas hanya menampilkan frame pertama) ----------
+function gifLzw(min,data,n){
+ const out=new Uint8Array(n),clear=1<<min,eoi=clear+1,pre=new Int16Array(4096),suf=new Uint8Array(4096),stack=new Uint8Array(4097);
+ let size=min+1,next=eoi+1,mask=(1<<size)-1,bits=0,bc=0,ip=0,op=0,old=-1,first=0;
+ for(let i=0;i<clear;i++)suf[i]=i;
+ while(op<n){
+  while(bc<size&&ip<data.length){bits|=data[ip++]<<bc;bc+=8}
+  if(bc<size)break;
+  let code=bits&mask;bits>>=size;bc-=size;
+  if(code===clear){size=min+1;next=eoi+1;mask=(1<<size)-1;old=-1;continue}
+  if(code===eoi)break;
+  if(old===-1){out[op++]=suf[code];old=code;first=code;continue}
+  const inc=code;let sp=0;
+  if(code>=next){stack[sp++]=first;code=old}
+  while(code>=clear){stack[sp++]=suf[code];code=pre[code]}
+  first=suf[code];stack[sp++]=first;
+  if(next<4096){pre[next]=old;suf[next]=first;next++;if((next&mask)===0&&next<4096){size++;mask=(1<<size)-1}}
+  old=inc;
+  while(sp>0&&op<n)out[op++]=stack[--sp];
+ }
+ return out}
+function gifDecode(u8){
+ let p=6;const W=u8[p]|u8[p+1]<<8,H=u8[p+2]|u8[p+3]<<8,fl=u8[p+4];p+=7;
+ let gct=null;if(fl&0x80){const n=2<<(fl&7);gct=u8.subarray(p,p+n*3);p+=n*3}
+ const frames=[];let delay=100,tr=-1,disp=0,cur=new Uint8ClampedArray(W*H*4),back=null,last=null;
+ while(p<u8.length){
+  const b=u8[p++];if(b===0x3B)break;
+  if(b===0x21){const l=u8[p++];if(l===0xF9){disp=(u8[p+1]>>2)&7;delay=((u8[p+2]|u8[p+3]<<8)*10)||100;tr=(u8[p+1]&1)?u8[p+4]:-1}while(u8[p])p+=u8[p]+1;p++;continue}
+  if(b!==0x2C)break;
+  const fx=u8[p]|u8[p+1]<<8,fy=u8[p+2]|u8[p+3]<<8,fw=u8[p+4]|u8[p+5]<<8,fh=u8[p+6]|u8[p+7]<<8,ff=u8[p+8];p+=9;
+  let ct=gct;if(ff&0x80){const n=2<<(ff&7);ct=u8.subarray(p,p+n*3);p+=n*3}
+  const min=u8[p++];let tot=0,q=p;while(u8[q]){tot+=u8[q];q+=u8[q]+1}
+  const data=new Uint8Array(tot);let o=0;q=p;while(u8[q]){data.set(u8.subarray(q+1,q+1+u8[q]),o);o+=u8[q];q+=u8[q]+1}p=q+1;
+  const idx=gifLzw(min,data,fw*fh);
+  // disposal frame sebelumnya
+  if(last){if(last.d===2){for(let y=0;y<last.h;y++)for(let x=0;x<last.w;x++){const k=((last.y+y)*W+last.x+x)*4;cur[k]=cur[k+1]=cur[k+2]=cur[k+3]=0}}else if(last.d===3&&back)cur.set(back)}
+  if(disp===3)back=cur.slice();
+  const rows=new Int32Array(fh);
+  if(ff&0x40){let r=0;for(const [s,st] of [[0,8],[4,8],[2,4],[1,2]])for(let y=s;y<fh;y+=st)rows[r++]=y}else for(let y=0;y<fh;y++)rows[y]=y;
+  for(let r=0;r<fh;r++){const y=rows[r];for(let x=0;x<fw;x++){const c=idx[r*fw+x];if(c===tr)continue;const k=((fy+y)*W+fx+x)*4;cur[k]=ct[c*3];cur[k+1]=ct[c*3+1];cur[k+2]=ct[c*3+2];cur[k+3]=255}}
+  frames.push({rgba:cur.slice(),delay:Math.max(40,delay)});
+  last={d:disp,x:fx,y:fy,w:fw,h:fh};disp=0;tr=-1;
+ }
+ return {w:W,h:H,frames}}
+
+const GIFANIM={},GIFPH=new WeakMap();
+function gifLoad(name,src){try{
+ const bin=atob(src.split(',')[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+ const d=gifDecode(u8),sc=Math.min(1,240/d.w),cw=Math.max(1,Math.round(d.w*sc)),ch=Math.max(1,Math.round(d.h*sc));
+ const full=mkC(d.w,d.h),fg=full.getContext('2d'),frames=[],ends=[];let total=0;
+ for(const f of d.frames){fg.putImageData(new ImageData(f.rgba,d.w,d.h),0,0);const c=mkC(cw,ch);c.getContext('2d').drawImage(full,0,0,cw,ch);c.complete=true;c.naturalWidth=cw;c.naturalHeight=ch;frames.push(c);total+=f.delay;ends.push(total)}
+ GIFANIM[name]={frames,ends,total}}catch(e){console.warn('gif gagal',name,e)}}
+function gifFrame(name,a){const G=GIFANIM[name];if(!G)return null;let ph=GIFPH.get(a);if(ph===undefined){ph=Math.random()*G.total;GIFPH.set(a,ph)}
+ const t=(performance.now()+ph)%G.total;let i=0;while(i<G.ends.length-1&&t>=G.ends[i])i++;return G.frames[i]}
+function gifKey(k,a){return k+'_'+(a.state==='walk'?((a.dir||1)<0?'kiri':'kanan'):'idle')}
+function ayamGifFor(a){return gifFrame(gifKey('ayam',a),a)||ayamGifStatic(a)}
+function sapiGifFor(a){return gifFrame(gifKey('sapi',a),a)||sapiGifStatic(a)}
+(function(){const H=window.HEWAN_GIFS;if(!H)return;const ks=Object.keys(H).filter(k=>typeof H[k]==='string'&&H[k].startsWith('data:'));let i=0;
+ (function next(){if(i>=ks.length)return;gifLoad(ks[i],H[ks[i]]);i++;setTimeout(next,30)})()})();
 function gifReady(im){return im&&im.complete&&im.naturalWidth>0}
 const CROP_IMGS={};for(const k in CROPS){if(CROPS[k].plant)CROP_IMGS[k]=mkImg(CROPS[k].plant)}
 if(S.cam.x===0&&S.cam.y===0){S.cam.x=innerWidth/2;S.cam.y=innerHeight/2-(N/2)*TH*S.cam.z}
@@ -270,7 +329,7 @@ const BUILDINGS={
  hut:{name:'Gubuk',icon:'🏠',cost:50,color:'#c0392b',src:'bangunan/gubug.png',fp:3,ax:.5,ay:.65},
  // Rumah gambar (PNG di folder bangunan/): fp=ukuran petak (fp x fp), ax/ay=titik tengah lantai di gambar, once=hanya bisa dibangun 1x seumur game
  rumah:{name:'Rumah Kebun',icon:'🏡',cost:0,once:true,src:'bangunan/rumah_kebun.png',fp:4,ax:.5,ay:.77},
- lumbung:{name:'Lumbung',icon:'📦',cost:150,once:true,src:'bangunan/lumbung.png',fp:4,ax:.5,ay:.75,storage:true},
+ lumbung:{name:'Lumbung',icon:'📦',cost:150,once:true,src:'bangunan/lumbung.png',fp:4,ax:.5,ay:.75,storage:true,ground:true},
  gudang_alat:{name:'Gudang Alat',icon:'🧰',cost:120,once:true,src:'bangunan/gudang_alat.png',fp:3,ax:.5,ay:.78,toolShed:true}
 };
 for(const id in BUILDINGS){const b=BUILDINGS[id];if(b.src)b.im=mkImg(b.src)}
@@ -455,9 +514,9 @@ function drawTree(cx,cy,z,x,y){const r=hash(x,y);const s=z*TREE_SCALE*(0.9+r*.35
  g.fillStyle='rgba(0,50,10,.18)';g.beginPath();g.ellipse(cx+5*s,cy-20*s,8*s,4*s,0,0,7);g.fill();
  if(pal){const f=[[-9,-26],[3,-22],[8,-29],[-3,-31],[-8,-19]];for(const q of f){g.fillStyle=pal[0];g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=.6*s;g.beginPath();g.arc(cx+q[0]*s,cy+q[1]*s,2.3*s,0,7);g.fill();g.stroke();g.fillStyle=pal[1];g.beginPath();g.arc(cx+q[0]*s-.6*s,cy+q[1]*s-.7*s,.8*s,0,7);g.fill()}}}
 function updateAnimals(tms){for(const key in (S.animals||{})){const a=S.animals[key];if(!a)continue;if(a.px===undefined){const ix=parseInt(key)%N, iy=Math.floor(parseInt(key)/N);a.px=ix;a.py=iy;a.tx=ix;a.ty=iy;a.lastMove=now();a.state='idle';a.dir=1}const isAyam=a.k==='ayam';const idleTime=isAyam?2500:5000;const speed=isAyam?0.0012:0.0006;const radius=isAyam?1.4:0.35;if(now()-(a.lastMove||0)>idleTime){const baseX=parseInt(key)%N, baseY=Math.floor(parseInt(key)/N);const nx=baseX+(Math.random()*2-1)*radius;const ny=baseY+(Math.random()*2-1)*radius;a.tx=Math.max(0,Math.min(N-1,nx));a.ty=Math.max(0,Math.min(N-1,ny));a.lastMove=now();a.state=Math.random()<0.7?'walk':'idle';a.dir=a.tx>=a.px?1:-1}if(a.state==='walk'){a.px+=(a.tx-a.px)*0.03;a.py+=(a.ty-a.py)*0.03;if(Math.abs(a.tx-a.px)<0.05&&Math.abs(a.ty-a.py)<0.05)a.state='idle'}}}
-function drawAnimal(cx,cy,z,a,tms){const d=ANIMALS[a.k];if(!d)return;const isGif=(a.k==='ayam'||a.k==='sapi')&&gifReady(hewanGifFor(a));const isAyamGif=isGif;const im=isGif?hewanGifFor(a):ANIMAL_IMGS[a.k];const need=TEST_MODE?5:d.time;const p=Math.min(1,(now()-a.at)/need);const ready=p>=1;const isAyam=a.k==='ayam';const isWalk=a.state==='walk';let bob=0,peck=0,tailWag=0;if(!isAyamGif){if(isAyam){if(isWalk){bob=Math.abs(Math.sin(tms/120+cx*.05))*3*z}else{const cycle=(tms/500)%2;peck=cycle<1?Math.sin(cycle*Math.PI)*6*z:0}}else{tailWag=Math.sin(tms/250+cx*.03)*3*z;peck=Math.sin(tms/600)*1.5*z}}const w=52*z*d.size;const h=im&&im.naturalHeight?w*im.naturalHeight/im.naturalWidth:w;const flip=(a.dir||1)<0&&(!isAyamGif||!isWalk);/* idle GIF hewan ikut flip sesuai arah berhenti */softShadow(cx,cy+3*z,14*z*d.size,5*z*d.size,.3);if(im&&texOK(im)){g.save();if(flip){g.translate(cx,0);g.scale(-1,1);g.drawImage(im,-w/2,cy-h*.92+bob+peck,w,h)}else{g.drawImage(im,cx-w/2,cy-h*.92+bob+peck,w,h)}g.restore();if(!isGif&&!isAyam){g.fillStyle='#fff';g.beginPath();g.arc(cx+(flip?-1:1)*w*0.35,cy-h*0.35+tailWag,2.2*z,0,7);g.fill()}}else{g.font=(28*z*d.size)+'px serif';g.textAlign='center';g.fillText(d.icon,cx,cy+bob)}if(ready){g.font='bold '+(16*z)+'px system-ui';g.textAlign='center';g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=3*z;const yy=cy-h-8*z+bob;g.strokeText('❗',cx,yy);g.fillText('❗',cx,yy)}else{g.fillStyle='rgba(0,0,0,.55)';g.fillRect(cx-16*z,cy-h-6*z,32*z,5*z);g.fillStyle='#ffd43b';g.fillRect(cx-16*z,cy-h-6*z,32*z*p,5*z)}}
+function drawAnimal(cx,cy,z,a,tms){const d=ANIMALS[a.k];if(!d)return;const isGif=(a.k==='ayam'||a.k==='sapi')&&gifReady(hewanGifFor(a));const isAyamGif=isGif;const im=isGif?hewanGifFor(a):ANIMAL_IMGS[a.k];const need=TEST_MODE?5:d.time;const p=Math.min(1,(now()-a.at)/need);const ready=p>=1;const isAyam=a.k==='ayam';const isWalk=a.state==='walk';let bob=0,peck=0,tailWag=0;if(!isAyamGif){if(isAyam){if(isWalk){bob=Math.abs(Math.sin(tms/120+cx*.05))*3*z}else{const cycle=(tms/500)%2;peck=cycle<1?Math.sin(cycle*Math.PI)*6*z:0}}else{tailWag=Math.sin(tms/250+cx*.03)*3*z;peck=Math.sin(tms/600)*1.5*z}}const w=52*z*d.size;const h=im&&im.naturalHeight?w*im.naturalHeight/im.naturalWidth:w;const flip=(a.dir||1)<0&&(!isAyamGif||!isWalk);/* idle GIF hewan ikut flip sesuai arah berhenti */softShadow(cx,cy+3*z,14*z*d.size,5*z*d.size,.3);if(im&&texOK(im)){g.save();if(flip){g.translate(cx,0);g.scale(-1,1);g.drawImage(im,-w/2,cy-h*.92+bob+peck,w,h)}else{g.drawImage(im,cx-w/2,cy-h*.92+bob+peck,w,h)}g.restore();if(!isGif&&!isAyam){g.fillStyle='#fff';g.beginPath();g.arc(cx+(flip?-1:1)*w*0.35,cy-h*0.35+tailWag,2.2*z,0,7);g.fill()}}else{g.font=(28*z*d.size)+'px serif';g.textAlign='center';g.fillText(d.icon,cx,cy+bob)}if(ready){const pr=ANIMAL_PRODUCTS[d.product],yy=cy-h-14*z+Math.sin(tms/260)*2.5*z+bob;g.save();g.fillStyle='rgba(255,255,255,.92)';g.strokeStyle='#ffd43b';g.lineWidth=2*z;g.beginPath();g.arc(cx,yy,10*z,0,7);g.fill();g.stroke();g.font=(13*z)+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#000';g.fillText(pr?pr.icon:'✔',cx,yy+.5*z);g.restore()}else{g.fillStyle='rgba(0,0,0,.55)';g.fillRect(cx-16*z,cy-h-6*z,32*z,5*z);g.fillStyle='#ffd43b';g.fillRect(cx-16*z,cy-h-6*z,32*z*p,5*z)}}
 function drawCrop(cx,cy,z,c,tms){z*=TK;const d=CROPS[c.k];const p=Math.min(1,(now()-c.at)/d.time);const ripe=p>=1;
- const berryIm=(c.k==='berry'&&typeof CROP_IMGS!=='undefined')?CROP_IMGS.berry:null;const useBerryImg=berryIm&&texOK(berryIm);
+ const berryIm=(typeof CROP_IMGS!=='undefined')?CROP_IMGS[c.k]:null;const useBerryImg=berryIm&&texOK(berryIm);
  if(useBerryImg){const sc=.35+.65*p,w=42*z*sc,h=w*berryIm.naturalHeight/berryIm.naturalWidth;softShadow(cx,cy+3*z,13*z*sc,5*z*sc,.3);g.drawImage(berryIm,cx-w/2,cy-h*.92,w,h)}
  const pts=[[-9,0],[9,0],[0,-5],[0,5],[-18,0],[18,0],[-9,-5],[9,5]];
  if(!useBerryImg)for(const [ox,oy] of pts){const px=cx+ox*z,py=cy+oy*z+3*z;const h=(3+p*14)*z;
@@ -502,9 +561,28 @@ function drawBuilding(cx,cy,z,b){z*=BUILD_SCALE;if(b.draw)return b.draw(g,cx,cy,
  const k=1.14,ax=cx,ay=cy-h-d-ro,T=[cx,cy-h-d*k],R=[cx+w*k,cy-h],B=[cx,cy-h+d*k],L=[cx-w*k,cy-h];
  P([L,B,[ax,ay]],'#7a7480');P([B,R,[ax,ay]],'#5c5764');
  g.fillStyle='rgba(255,255,255,.22)';g.beginPath();g.moveTo(L[0],L[1]);g.lineTo(ax,ay);g.lineTo(ax+(L[0]-ax)*.55,ay+(L[1]-ay)*.55+d*.1);g.closePath();g.fill()}
+// bangunan besar menapak di tanah (b.ground=true): bercak tanah tipis + bayangan kontak yang mengikuti garis dasar gambar (bunga, tong, peti)
+function baseOf(b){if(b._base)return b._base;const im=b.im,w=192,hh=Math.round(w*im.naturalHeight/im.naturalWidth),c=mkC(w,hh),x=c.getContext('2d');x.drawImage(im,0,0,w,hh);
+ let d;try{d=x.getImageData(0,0,w,hh).data}catch(e){return b._base=[]}
+ const raw=new Array(w).fill(-1);for(let i=0;i<w;i++)for(let j=hh-1;j>=0;j--)if(d[(j*w+i)*4+3]>60){raw[i]=(j+1)/hh;break}
+ const mx=raw.map((v,i)=>{let m=-1;for(let k=-2;k<=2;k++){const u=raw[i+k];if(u!==undefined&&u>m)m=u}return m});
+ return b._base=mx.map((v,i)=>{if(v<0)return -1;let s=0,n=0;for(let k=-3;k<=3;k++){const u=mx[i+k];if(u!==undefined&&u>=0){s+=u;n++}}return s/n})}
+function groundPatch(b,gx,gy,dw,dh,fl){const x0=gx-b.ax*dw,y0=gy-b.ay*dh,o=g.globalAlpha,sm=baseOf(b);
+ g.save();if(fl){g.translate(gx,0);g.scale(-1,1);g.translate(-gx,0)}
+ { // tanah terinjak di sekeliling alas (lembut, tipis)
+  const cx=x0+dw*.5,cy=y0+dh*.68,rx=dw*.5,ry=rx*TH/TW;g.save();g.translate(cx,cy);g.scale(1,ry/rx);
+  const gr=g.createRadialGradient(0,0,rx*.35,0,0,rx);gr.addColorStop(0,'rgba(104,74,40,.30)');gr.addColorStop(.7,'rgba(104,74,40,.14)');gr.addColorStop(1,'rgba(104,74,40,0)');
+  g.globalAlpha=o;g.fillStyle=gr;g.beginPath();g.arc(0,0,rx,0,7);g.fill();g.restore()}
+ const n=sm.length;
+ if(n)for(const [th,al] of [[.075,.045],[.055,.05],[.038,.06],[.024,.07],[.012,.09]]){ // 5 lapis: lebar-lembut -> rapat-gelap tepat di bawah garis dasar
+  g.globalAlpha=o*al;g.fillStyle='#12260a';g.beginPath();let st=false;
+  for(let i=0;i<n;i++){if(sm[i]<0)continue;const px=x0+dw*i/(n-1)+dw*.01,py=y0+dh*sm[i]-dh*.012;if(!st){g.moveTo(px,py);st=true}else g.lineTo(px,py)}
+  for(let i=n-1;i>=0;i--){if(sm[i]<0)continue;g.lineTo(x0+dw*i/(n-1)+dw*.01,y0+dh*sm[i]+dh*th)}
+  g.closePath();g.fill()}
+ g.restore();g.globalAlpha=o}
 function drawBig(h,z,hh){const b=h.b,im=b.im;if(!texOK(im)){if(im.complete)drawBuilding(h.cx,h.cy,z,b);return}
  const dw=b.fp*TW*z*BIG_SCALE,dh=dw*im.naturalHeight/im.naturalWidth,gx=h.cx,gy=h.cy+(b.fp%2===0?hh:0);
- softShadow(gx+dw*.04,gy+dh*.04,dw*.55,dh*.2,.28);
+ if(b.ground)groundPatch(b,gx,gy,dw,dh,h.fl);else softShadow(gx+dw*.04,gy+dh*.04,dw*.55,dh*.2,.28);
  if(h.fl){g.save();g.translate(gx,0);g.scale(-1,1);g.drawImage(im,-b.ax*dw,gy-b.ay*dh,dw,dh);g.restore()}else g.drawImage(im,gx-b.ax*dw,gy-b.ay*dh,dw,dh)}
 function render(tms){
  if(typeof updateAnimals==='function')updateAnimals(tms);
@@ -597,4 +675,44 @@ setInterval(save,5000);addEventListener('beforeunload',save);
 if('serviceWorker' in navigator){const first=!navigator.serviceWorker.controller;
  navigator.serviceWorker.register('sw.js').then(r=>{if(first){flash('Mengunduh aset ke HP…');const w=r.installing||r.waiting;
   if(w)w.addEventListener('statechange',()=>{if(w.state==='activated')flash('Aset tersimpan di HP ✔ bisa offline')})}}).catch(()=>{})}
-</script></body></html>
+</script><script>
+/* ===== MAKER: tambah aset (PNG) dari dalam game, tanpa edit kode. Tersimpan di IndexedDB HP ===== */
+(function(){
+const SZ=[['cost','Harga',50],['fp','Ukuran petak (1-6)',3],['ay','Titik dasar gambar (0.5 tengah - 1 bawah)',.78]],CR=[['cost','Harga bibit',10],['sell','Harga jual',30],['time','Waktu tumbuh (detik)',40],['xp','XP',5]];
+const CATS={'Bangunan':{g:'Bangunan',ic:'🏠',f:SZ},'Rumah NPC':{g:'Rumah NPC',ic:'🏡',f:SZ},'Hiasan':{g:'Hiasan',ic:'🪴',f:[['cost','Harga',10],['fp','Ukuran petak (1-6)',1],['ay','Titik dasar gambar (0.5-1)',.85]]},'Tanaman':{g:'Tanaman',ic:'🌾',f:CR},'Buah':{g:'Buah',ic:'🍓',f:CR},'Hewan':{g:'Hewan Ternak',ic:'🐾',f:[['cost','Harga',150],['size','Ukuran (0.4-1.5)',.8],['time','Waktu hasil (detik)',60],['sell','Harga jual hasil',20],['xp','XP',8],['emo','Emoji hasil','🥚']]}};
+let ITEMS=[];
+const DB=()=>new Promise((ok,no)=>{const r=indexedDB.open('kebun_maker',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const kvGet=async()=>{try{const d=await DB();return await new Promise(ok=>{const q=d.transaction('kv').objectStore('kv').get('items');q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])})}catch(e){return[]}};
+const kvSet=async()=>{try{(await DB()).transaction('kv','readwrite').objectStore('kv').put(ITEMS,'items')}catch(e){}};
+function reg(d){const c=CATS[d.cat],id=d.id;
+ if(c.f.some(x=>x[0]==='fp')){BUILDINGS[id]={name:d.name,icon:c.ic,cost:d.cost,src:d.data,fp:d.fp,ax:.5,ay:d.ay,ground:d.cat!=='Hiasan'};BUILDINGS[id].im=mkImg(d.data)}
+ else if(d.cat==='Hewan'){ANIMALS[id]={name:d.name,icon:c.ic,cost:d.cost,product:'p_'+id,productName:'Hasil '+d.name,time:d.time,sell:d.sell,xp:d.xp,img:d.data,size:d.size};ANIMAL_PRODUCTS['p_'+id]={name:'Hasil '+d.name,icon:d.emo,sell:d.sell};ANIMAL_IMGS[id]=mkImg(d.data)}
+ else{CROPS[id]={name:d.name,icon:c.ic,cost:d.cost,sell:d.sell,time:d.time,xp:d.xp,col:'#6c6',img:d.data,plant:d.data};CROP_IMGS[id]=mkImg(d.data)}
+ ICONS[id]=d.data;TOOLS.push({id,label:c.ic+' '+d.name,sub:d.cost+'🪙'});
+ let G=CATALOG.find(x=>x.name===c.g);if(!G){G={name:c.g,items:[]};CATALOG.push(G)}G.items.push(id)}
+function unreg(id){for(const R of [BUILDINGS,ANIMALS,CROPS,ICONS,ANIMAL_IMGS,CROP_IMGS])delete R[id];
+ const i=TOOLS.findIndex(t=>t.id===id);if(i>=0)TOOLS.splice(i,1);CATALOG.forEach(G=>{const k=G.items.indexOf(id);if(k>=0)G.items.splice(k,1)});
+ for(const k in S.b)if(S.b[k]===id){delete S.b[k];delete S.bf[k]}for(const k in S.animals)if(S.animals[k].k===id)delete S.animals[k];for(const k in S.crops)if(S.crops[k].k===id)delete S.crops[k];
+ if(S.tool===id)S.tool='pan'}
+const shrink=(f,m)=>new Promise(ok=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/png'))};im.src=r.result};r.readAsDataURL(f)});
+const st=document.createElement('style');st.textContent='#mkBtn{position:fixed;top:52px;right:8px;z-index:26;width:38px;height:38px;border-radius:12px;border:2px solid #fff;background:linear-gradient(#5bb7ff,#1f78dc);font-size:19px;cursor:pointer;box-shadow:0 3px 0 #0c4a9e}#mkP{position:fixed;inset:6px;z-index:60;display:none;overflow:auto;touch-action:pan-y;background:rgba(14,22,40,.97);border:3px solid #ffd43b;border-radius:14px;padding:12px;font:13px system-ui;color:#fff}#mkP *{-webkit-user-select:text;user-select:text}#mkP input,#mkP select,#mkP button{font:inherit;padding:7px;margin:3px 0;border-radius:8px;border:1px solid #567;background:#1b2436;color:#fff;width:100%}#mkP label{display:block;font-size:11px;opacity:.8;margin-top:6px}#mkP button{background:#2f9e44;font-weight:700;border:0}#mkP .del{background:#c0392b;width:auto;padding:4px 10px}.mkRow{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.07);border-radius:8px;padding:5px 8px;margin:4px 0}.mkRow img{width:34px;height:34px;object-fit:contain}.mkRow span{flex:1}';document.head.appendChild(st);
+const B=document.createElement('button');B.id='mkBtn';B.textContent='🛠';document.body.appendChild(B);
+const P=document.createElement('div');P.id='mkP';
+P.innerHTML='<b>🛠 Maker Game</b><button id="mkX" style="width:auto;float:right;background:#c0392b;padding:5px 12px">Tutup</button><label>Kategori</label><select id="mkCat">'+Object.keys(CATS).map(k=>'<option>'+k+'</option>').join('')+'</select><label>Nama</label><input id="mkName" placeholder="mis. Kandang Besar"><label>Gambar (PNG transparan paling bagus)</label><input id="mkFile" type="file" accept="image/*"><img id="mkPrev" style="max-height:90px;margin:4px 0;display:block"><div id="mkF"></div><button id="mkAdd">➕ Tambah ke game</button><div id="mkMsg" style="color:#ffd43b;min-height:16px"></div><b>Aset buatanmu</b><div id="mkList"></div><button id="mkExp">⬇ Ekspor paket (.json)</button><label>Impor paket (.json)</label><input id="mkImp" type="file" accept=".json">';
+document.body.appendChild(P);['keydown','keyup'].forEach(t=>P.addEventListener(t,e=>e.stopPropagation()));
+const $=id=>document.getElementById(id),msg=t=>$('mkMsg').textContent=t;
+function fields(){$('mkF').innerHTML=CATS[$('mkCat').value].f.map(x=>'<label>'+x[1]+'</label><input data-k="'+x[0]+'" value="'+x[2]+'"'+(x[0]==='emo'?'':' type="number" step="any"')+'>').join('')}
+function list(){$('mkList').innerHTML='';ITEMS.forEach(d=>{const r=document.createElement('div');r.className='mkRow';r.innerHTML='<img src="'+d.data+'"><span>'+d.name+' <small>('+d.cat+')</small></span>';const x=document.createElement('button');x.className='del';x.textContent='Hapus';x.onclick=()=>{unreg(d.id);ITEMS=ITEMS.filter(i=>i.id!==d.id);kvSet();list();try{renderShop()}catch(e){}};r.appendChild(x);$('mkList').appendChild(r)})}
+B.onclick=()=>{P.style.display='block'};$('mkX').onclick=()=>{P.style.display='none'};$('mkCat').onchange=fields;fields();
+$('mkFile').onchange=e=>{const f=e.target.files[0];if(f)$('mkPrev').src=URL.createObjectURL(f)};
+$('mkAdd').onclick=async()=>{const nm=$('mkName').value.replace(/[<>&"]/g,'').trim(),f=$('mkFile').files[0];if(!nm||!f){msg('Isi nama dan pilih gambar dulu');return}
+ const cat=$('mkCat').value,c=CATS[cat],d={id:'c_'+Date.now().toString(36),cat,name:nm,data:await shrink(f,c.f.some(x=>x[0]==='fp')?700:300)};
+ $('mkF').querySelectorAll('input').forEach(i=>d[i.dataset.k]=i.dataset.k==='emo'?(i.value||'🎁'):(+i.value||0));
+ if('fp' in d)d.fp=Math.max(1,Math.min(6,Math.round(d.fp)));if('ay' in d)d.ay=Math.max(.5,Math.min(1,d.ay));if('size' in d)d.size=Math.max(.4,Math.min(1.5,d.size));
+ ITEMS.push(d);reg(d);kvSet();list();try{renderShop()}catch(e){}msg('✔ "'+nm+'" masuk menu '+c.g+'. Buka toko untuk memakainya.');$('mkName').value=''};
+$('mkExp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,items:ITEMS})],{type:'application/json'}));a.download='paket_maker.json';a.click()};
+$('mkImp').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);let n=0;for(const d of j.items||[]){if(!CATS[d.cat]||!d.data||ITEMS.some(i=>i.id===d.id))continue;ITEMS.push(d);reg(d);n++}kvSet();list();try{renderShop()}catch(e){}msg('Diimpor: '+n+' aset')}catch(x){msg('File paket tidak valid')}};r.readAsText(f)};
+kvGet().then(a=>{ITEMS=a;a.forEach(reg);list();try{renderShop()}catch(e){}});
+})();
+</script>
+</body></html>
